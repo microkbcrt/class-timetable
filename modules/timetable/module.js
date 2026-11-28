@@ -22,14 +22,32 @@
   var colorMap = {};
   function colorOf(name) { return colorMap[name] || PALETTE[0]; }
 
-  /** 按课程名稳定分配颜色（步长 3 与调色板长度 10 互质，相邻课程不会同色） */
+  /** 同名变体（如 形势与政策1（期末考试））与原名同色：去掉末尾全角括号后缀比较 */
+  function baseCourseName(n) {
+    return String(n || '').replace(/（[^）]*）$/, '');
+  }
+
+  /** 按课程名稳定分配颜色（步长 3 与调色板长度 10 互质，相邻课程不会同色）。
+      变体名不占独立色位：否则加一门考试课会把排序靠后的课（如高等数学）颜色挤走 */
   function buildColors(courses) {
     var names = [];
-    courses.forEach(function (c) { if (names.indexOf(c.name) === -1) names.push(c.name); });
+    courses.forEach(function (c) {
+      var n = c && c.name;
+      if (!n) return;
+      var base = baseCourseName(n);
+      if (n !== base && names.indexOf(base) !== -1) return;   /* 变体：跟随原名色位 */
+      if (names.indexOf(n) === -1) names.push(n);
+    });
     names.sort();
     colorMap = {};
     names.forEach(function (n, i) {
       colorMap[n] = PALETTE[(i * 3) % PALETTE.length];
+    });
+    courses.forEach(function (c) {
+      var n = c && c.name;
+      if (!n) return;
+      var base = baseCourseName(n);
+      if (n !== base && colorMap[base]) colorMap[n] = colorMap[base];
     });
   }
 
