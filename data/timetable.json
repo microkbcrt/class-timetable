@@ -850,6 +850,27 @@
       "credit": "2.0",
       "manual": true,
       "personal": false
+    },
+    {
+      "id": "c24",
+      "day": 1,
+      "start": 4,
+      "end": 5,
+      "period": "4-5",
+      "name": "形势与政策1（期末考试）",
+      "weeks": [
+        16
+      ],
+      "weekText": "第16周",
+      "place": "待定",
+      "campus": "本校区",
+      "teacher": "王萌",
+      "class": "(2026-2027-1)-1200551-04",
+      "group": "26地理信息科学1班;26地理信息科学2班",
+      "exam": "考试",
+      "hours": "8",
+      "credit": "0.2",
+      "manual": true
     }
   ]
 }
