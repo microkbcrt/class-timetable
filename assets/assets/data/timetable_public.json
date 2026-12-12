@@ -218,9 +218,15 @@
         "end": "2026-12-31",
         "title": "地图学补课",
         "note": "上午 2-3 节（08:45-10:10），旭日楼-419"
+      },
+      {
+        "start": "2026-12-14",
+        "end": "2026-12-14",
+        "title": "班会：学生手册学习",
+        "note": "地信导论课后（第4节，约40分钟）"
       }
     ],
-    "revision": 4,
+    "revision": 5,
     "labDuty": {
       "title": "实验室值日",
       "weekday": 3,
@@ -1024,6 +1030,29 @@
       "exam": "考试",
       "hours": "8",
       "credit": "0.2",
+      "manual": true
+    },
+    {
+      "id": "c25",
+      "day": 1,
+      "start": 4,
+      "end": 4,
+      "period": "4",
+      "name": "班会：学生手册学习",
+      "weeks": [
+        15
+      ],
+      "weekText": "第15周",
+      "place": "待定",
+      "campus": "本校区",
+      "teacher": "班主任",
+      "class": "",
+      "group": "26地理信息科学2班",
+      "exam": "",
+      "hoursCompose": "",
+      "weekHours": "",
+      "hours": "",
+      "credit": "",
       "manual": true
     }
   ]
