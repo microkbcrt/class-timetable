@@ -223,10 +223,10 @@
         "start": "2026-12-14",
         "end": "2026-12-14",
         "title": "班会：学生手册学习",
-        "note": "地信导论课后（第4节，约40分钟）"
+        "note": "10:30-11:55，旭日楼-215；教师待定"
       }
     ],
-    "revision": 5,
+    "revision": 6,
     "labDuty": {
       "title": "实验室值日",
       "weekday": 3,
@@ -1036,16 +1036,16 @@
       "id": "c25",
       "day": 1,
       "start": 4,
-      "end": 4,
-      "period": "4",
+      "end": 5,
+      "period": "4-5",
       "name": "班会：学生手册学习",
       "weeks": [
         15
       ],
       "weekText": "第15周",
-      "place": "待定",
+      "place": "旭日楼-215",
       "campus": "本校区",
-      "teacher": "班主任",
+      "teacher": "待定",
       "class": "",
       "group": "26地理信息科学2班",
       "exam": "",
