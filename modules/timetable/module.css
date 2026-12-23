@@ -114,7 +114,7 @@
 .kb-scroll {
   overflow: hidden; padding: 0;
   margin-top: 0;
-  background: transparent; box-shadow: none; border-radius: 0;
+  background: transparent; box-shadow: none; border: 0; border-radius: 0;
   contain: layout paint style;
 }
 .kb-track { display: flex; align-items: stretch; }
@@ -139,7 +139,7 @@
   border: 0.75px solid var(--divider);
   border-radius: 14px;
   overflow: hidden;
-  background: var(--bg);
+  background: transparent;
   box-sizing: border-box;
   touch-action: auto; cursor: grab;
 }

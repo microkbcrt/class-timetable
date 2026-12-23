@@ -15,7 +15,6 @@
 :root, [data-theme="light"] {
   color-scheme: light;
   --bg: #faf9ff;
-  --canvas-bg: #e7e9ee;   /* 卡片背后的页面画布：浅灰而非纯白 */
   --bg-grad-1: transparent;
   --bg-grad-2: transparent;
   --panel: #f2f3fe;
@@ -87,7 +86,6 @@
 [data-theme="dark"] {
   color-scheme: dark;
   --bg: #10131b;
-  --canvas-bg: #10131b;
   --bg-grad-1: transparent;
   --bg-grad-2: transparent;
   --panel: #191b23;
@@ -612,7 +610,7 @@
      html 一旦有背景，body 的背景就不再传播到画布（只画 body 盒子本身）——
      不接管这里，就会出现「body 灰色只画一屏高、向下滚露出白色」的假遮罩。
      让 :root 背景跟随 --bg，body 不再自设背景，整页底色只有一层。 */
-  --root-bg: var(--canvas-bg);
+  --root-bg: var(--bg);
   --radius-box: 12px;
   --radius-field: 4px;    /* MD3 outlined 输入框 4px；按钮在下方单独改为 20px 药丸 */
   --radius-selector: 999px;
@@ -739,7 +737,7 @@ html[data-view="timetable"] .topbar { display: none; }
   flex: 1; min-height: 0; display: flex; flex-direction: column;
   overflow-y: auto; overflow-x: hidden; padding: 24px 28px 28px;
   scroll-behavior: smooth;
-  background: var(--canvas-bg);
+  background: var(--bg);
 }
 
 /* 底栏 = daisyUI dock（app.js 生成 <button class="tab-item"><span class="tab-icon">…<span class="dock-label">） */
@@ -768,7 +766,7 @@ html[data-solo="1"] .tabbar { display: none !important; }
 
 /* ---------------- 面板自有结构类（daisyUI 无对应组件） ----------------
    .card：MD3 Card——surfaceContainerLow 底、12px 圆角、elevation 0（靠色阶而非投影）。 */
-.card { padding: 1.25rem; box-shadow: none; background-color: var(--panel); border-radius: 12px; }
+.card { padding: 1.25rem; box-shadow: none; background-color: var(--panel); border: 1px solid var(--divider); border-radius: 12px; }
 /* .card 自带内边距（面板约定 1.25rem）：内部 .card-body 不再叠加自身 padding，避免双倍 */
 .card .card-body { padding: 0; }
 .card-title {
