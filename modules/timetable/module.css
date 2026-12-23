@@ -139,10 +139,11 @@
   border: 0.75px solid var(--divider);
   border-radius: 14px;
   overflow: hidden;
-  background: transparent;
+  background: #eceef2;
   box-sizing: border-box;
   touch-action: auto; cursor: grab;
 }
+[data-theme="dark"] .kb-grid { background: #181b23; }
 
 /* 表头：一整条 surfaceContainerHigh（kb-corner + 7 个 kb-day），今日列叠 primary 10% */
 .kb-corner, .kb-slot {
