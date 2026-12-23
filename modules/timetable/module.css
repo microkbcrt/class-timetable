@@ -1,61 +1,65 @@
-/* 课表模块样式 · miuix/HyperOS 周视图 */
+/* 课表模块样式 · Flutter Material 3 周视图（对齐 app/lib/widgets/timetable_grid.dart） */
 
 .kb { display: flex; flex-direction: column; gap: 14px; }
+/* 课表模块宿主 section.view：纵向排列，首项为课表；隐藏态仍由主样式 .view{display:none} 控制 */
+.view[data-mod="timetable"] { flex-direction: column; gap: 14px; }
+.view[data-mod="timetable"].active { display: flex; }
 
 .kb-bar {
   display: flex; align-items: center; justify-content: space-between;
-  gap: 12px; flex-wrap: wrap; padding: 12px 14px;
+  gap: 12px; flex-wrap: wrap; padding: 12px 16px;
 }
 .kb-week { display: flex; align-items: center; gap: 9px; }
 /* 移动端防溢出：周导航占满整行可换行；今日按钮不收缩并靠右（e2e 断言此两条） */
 .kb-week { flex: 1; flex-wrap: wrap; row-gap: 8px; min-width: 0; }
 .kb-arrow {
-  width: 34px; height: 34px; border-radius: 50%; border: none;
-  background: var(--panel-2); color: var(--text); font-size: 20px; line-height: 1;
+  width: 36px; height: 36px; border-radius: 50%; border: none;
+  background: transparent; color: var(--muted); font-size: 20px; line-height: 1;
   cursor: pointer;
-  transition: background var(--t-fast), transform var(--t-fast) var(--ease-out);
+  transition: background var(--t-fast), color var(--t-fast), transform var(--t-fast) var(--ease-out);
   display: grid; place-items: center; padding-bottom: 3px;
 }
-.kb-arrow:hover { background: var(--btn-bg-hover); }
-.kb-arrow:active { transform: scale(.94); }
-.kb-arrow svg { width: 17px; height: 17px; display: block; }
+.kb-arrow:hover { background: var(--hover); color: var(--text); }
+.kb-arrow:active { transform: scale(.94); background: var(--press); }
+.kb-arrow svg { width: 18px; height: 18px; display: block; }
 .kb-week-select {
-  width: auto; min-width: 108px; height: 34px;
-  padding: 0 30px 0 10px; border-radius: 8px;
-  font-size: 12px; font-weight: 650; color: var(--text);
+  width: auto; min-width: 112px; height: 36px;
+  padding: 0 30px 0 12px; border-radius: 4px;
+  font-size: 12.5px; font-weight: 500; color: var(--text);
 }
-.kb-week-text { min-width: 116px; text-align: center; }
+.kb-week-text { min-width: 120px; text-align: center; }
 .kb-week-text b {
-  display: block; font-size: 16px; font-weight: 700; letter-spacing: .5px;
+  display: block; font-size: 18px; font-weight: 600; letter-spacing: 0;
 }
-.kb-week-text span { font-size: 10.5px; color: var(--muted); }
+.kb-week-text span { font-size: 11px; color: var(--muted); }
 .kb-tools { display: flex; gap: 8px; flex-wrap: wrap; }
 .kb-today-btn {
-  color: var(--brand1);
-  border-color: color-mix(in srgb, var(--brand1) 35%, transparent);
+  color: var(--on-tertiary);
+  background: var(--tertiary);
   /* 在工具行内靠右：出现/消失不挤动其他工具，也不改变行高（防整页上下跳） */
   margin-left: auto;
 }
 .kb-today-btn { flex: none; margin-left: auto; }
+.kb-today-btn:hover { background: color-mix(in srgb, var(--tertiary) 88%, var(--on-tertiary)); }
 /* 今日课程卡片与课表网格之间留出与 .page 一致的呼吸间距
    （host 是平铺容器，.kb 的 gap 不参与布局） */
-.kb-today-wrap { margin-top: 18px; }
+.kb-today-wrap { margin-top: 0; }
 .kb-subscribe-note {
   margin: 0;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 12.5px;
   line-height: 1.6;
 }
 .kb-subscribe-body {
   flex: 0 0 auto;
-  padding: 14px 18px 8px;
+  padding: 12px 24px 8px;
   gap: 8px;
 }
 .kb-subscribe-body + .modal-foot { padding-top: 9px; padding-bottom: 9px; }
 .kb-subscribe-step {
   margin: 0;
   color: var(--text);
-  font-size: 12px;
+  font-size: 12.5px;
   line-height: 1.6;
 }
 .kb-subscribe-step + .kb-subscribe-step { margin-top: 2px; }
@@ -70,247 +74,276 @@
   font-size: 12px; color: var(--muted); padding: 0 4px;
 }
 .kb-meta .dot { opacity: .5; }
-.kb-extra-note { margin-left: auto; color: var(--brand1); font-size: 11.5px; }
+.kb-extra-note { margin-left: auto; color: var(--brand1); font-size: 12px; font-weight: 500; }
 
-/* ---- 顶部提示条：专业答疑 / 临时调课 ---- */
+/* ---- 顶部提示条：专业答疑 / 临时调课（MD3 tonal card） ---- */
 .kb-mentor-note, .kb-change-note {
-  display: flex; align-items: flex-start; gap: 9px;
-  margin-top: 8px; padding: 9px 12px; border-radius: 12px;
-  background: color-mix(in srgb, var(--brand1) 9%, transparent);
-  border: 1px dashed color-mix(in srgb, var(--brand1) 42%, transparent);
+  display: flex; align-items: flex-start; gap: 10px;
+  margin-top: 0; padding: 10px 14px; border-radius: 12px;
+  background: color-mix(in srgb, var(--brand1) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--brand1) 26%, transparent);
   color: var(--text); font-size: 12.5px; cursor: pointer;
+  transition: background var(--t-fast);
 }
+.kb-mentor-note:hover { background: color-mix(in srgb, var(--brand1) 14%, transparent); }
 .kb-mentor-note > .icon, .kb-change-note > .icon {
   display: flex; flex: none; margin-top: 1px;
   color: var(--brand1);
 }
-.kb-mentor-note > .icon svg, .kb-change-note > .icon svg { width: 16px; height: 16px; }
+.kb-mentor-note > .icon svg, .kb-change-note > .icon svg { width: 17px; height: 17px; }
 .kb-mentor-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.kb-mentor-text b { color: var(--brand1); font-weight: 650; }
-.kb-mentor-text span { color: var(--muted); font-size: 11.5px; line-height: 1.45; }
+.kb-mentor-text b { color: var(--brand1); font-weight: 600; }
+.kb-mentor-text span { color: var(--muted); font-size: 12px; line-height: 1.5; }
 
 .kb-change-note {
   background: color-mix(in srgb, var(--warn) 10%, transparent);
-  border-color: color-mix(in srgb, var(--warn) 45%, transparent);
+  border-color: color-mix(in srgb, var(--warn) 30%, transparent);
   cursor: default;
 }
 .kb-change-note > .icon, .kb-change-text b { color: var(--warn); }
 .kb-change-text { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .kb-notice-row { display: flex; flex-direction: column; gap: 2px; }
-.kb-notice-row b { font-weight: 650; }
-.kb-notice-row span { color: var(--muted); font-size: 11.5px; line-height: 1.45; }
+.kb-notice-row b { font-weight: 600; }
+.kb-notice-row span { color: var(--muted); font-size: 12px; line-height: 1.5; }
 
 /* ---- 网格 ----
-   滑动切周：每周整页是 Embla slide（kb-page），kb-scroll 只做 Embla 视口裁剪，
-   padding 移到页内（页间由页 padding 自然给出 gutter，页数仅当前周 ±1 共 3 页，
-   无需 content-visibility 优化，摘掉以保证 Embla 首测尺寸精确） */
+   Flutter TimetableWeekView：整张表是一块连续面板（外框 0.75px outlineVariant、
+   14px 圆角、表头 surfaceContainerHigh），内部靠 0.5px hairline 分隔线与底色分层，
+   不再是一格一格分离的圆角小块。
+   滑动切周：每周整页是 Embla slide（kb-page），kb-scroll 只做 Embla 视口裁剪。 */
 .kb-scroll {
-  overflow: hidden; padding: 0;                /* 滚动/动量由 Embla 处理，容器只裁剪 */
-  margin-top: 14px;                            /* 与上方横幅/信息行拉开（块流 margin 折叠，横幅之间仍是 8px） */
+  overflow: hidden; padding: 0;
+  margin-top: 0;
+  background: transparent; box-shadow: none; border-radius: 0;
+  contain: layout paint style;
 }
 .kb-track { display: flex; align-items: stretch; }
-.kb-scroll.kb-embla .kb-track { will-change: transform; }   /* 整条 slide 轨道常驻合成层：拖拽逐帧 transform 不再过主线程 */
+.kb-scroll.kb-embla .kb-track { will-change: transform; }
 .kb-page {
   flex: 0 0 100%; min-width: 0;
-  box-sizing: border-box; padding: 12px;
-  /* 失效门：任何样式/重画都只在单页内打转，不波及全 20 页（全周渲染后的关键保护） */
+  box-sizing: border-box; padding: 0;
   contain: layout paint style;
 }
 .kb-grid {
-  --kb-label-col: 54px;
+  --kb-label-col: 50px;
+  --kb-line: var(--divider);
   position: relative;
   display: grid;
   grid-template-columns: var(--kb-label-col) repeat(7, minmax(94px, 1fr));
   grid-template-rows:
-    52px 28px repeat(3, 62px) 16px repeat(2, 62px)
-    28px repeat(2, 62px) 16px repeat(2, 62px)
-    28px repeat(3, 62px);
-  gap: 5px;
+    60px 26px repeat(3, 62px) 20px repeat(2, 62px)
+    26px repeat(2, 62px) 20px repeat(2, 62px)
+    26px repeat(3, 62px);
+  gap: 0;
   min-width: 780px;
+  border: 0.75px solid var(--divider);
+  border-radius: 14px;
+  overflow: hidden;
+  background: transparent;
+  box-sizing: border-box;
+  touch-action: auto; cursor: grab;
 }
 
-/* 注意：这里绝不能再用 position:sticky（2026-10-17 摘除）——snap 三页共用同一个
-   横向滚动容器，sticky 会把滑走页面的节次列钉在视口左缘（用户实测「表头不跟滑」），
-   且每帧参与合成拖慢甩动。横排网格比卡片窄（桌面 780 ≤ 页宽、手机 min-width:0），
-   本就不需要钉列。z-index 保留，压在课程卡之上。 */
+/* 表头：一整条 surfaceContainerHigh（kb-corner + 7 个 kb-day），今日列叠 primary 10% */
 .kb-corner, .kb-slot {
   z-index: 6;
   display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: 3px; border-radius: 11px; font-size: 11px; color: var(--muted);
-  background: var(--panel-2); border: 1px solid transparent;
+  gap: 2px; font-size: 11px; color: var(--muted);
+  background: var(--btn-bg); border-radius: 0; border: none;
 }
-.kb-corner { font-weight: 700; color: var(--text); background: var(--panel-2); }
-.kb-slot span { white-space: pre-line; font-size: 9.5px; line-height: 1.25; text-align: center; opacity: .75; }
-.kb-slot b { font-size: 13px; color: var(--text); }
-.kb-slot.is-now {
-  background: var(--tertiary); color: var(--on-tertiary);
+.kb-corner { font-weight: 600; color: var(--text); }
+.kb-slot { background: transparent; border-bottom: 0.5px solid var(--kb-line); padding: 2px; }
+.kb-slot span {
+  white-space: pre-line; font-size: 9.5px; line-height: 1.25; text-align: center;
+  color: var(--hint); opacity: 1;
 }
-.kb-slot.is-now b, .kb-slot.is-now span { color: var(--on-tertiary); opacity: 1; }
+.kb-slot b { font-size: 13px; font-weight: 600; color: var(--muted); line-height: 1.15; }
+/* 当前节次高亮（Flutter: 当前列/当前节淡主色罩层） */
+.kb-slot.is-now { background: color-mix(in srgb, var(--brand1) 8%, transparent); color: var(--brand1); }
+.kb-slot.is-now b, .kb-slot.is-now span { color: var(--brand1); }
 
 .kb-day {
   grid-row: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: 2px; border-radius: 11px; background: var(--panel-2);
-  border: 1px solid transparent; font-size: 12px;
+  gap: 1px; border-radius: 0; background: var(--btn-bg);
+  border: none; border-left: 0.5px solid color-mix(in srgb, var(--outline) 22%, transparent);
+  font-size: 12px;
   transition: background var(--t-fast);
 }
-.kb-day b { font-size: 12.5px; font-weight: 600; line-height: 1.25; }
+.kb-day b { font-size: 12px; font-weight: 600; line-height: 1.25; color: var(--text); }
 .kb-day span { font-size: 10px; color: var(--muted); line-height: 1.25; }
-.kb-day.is-today {
-  background: var(--tertiary);
-}
-.kb-day.is-today b, .kb-day.is-today span { color: var(--on-tertiary); }
+.kb-day.is-today { background: color-mix(in srgb, var(--brand1) 10%, var(--btn-bg)); }
+.kb-day.is-today b, .kb-day.is-today span { color: var(--brand1); }
 
-/* ---- 调休补课 / 放假 ----
-   徽章与星期几/日期同行堆叠：行高收在 1.35，配 52px 表头行，三行不再溢出圆角框 */
+/* ---- 调休补课 / 放假 徽章（Flutter: 6px 圆角、色罩 13%） ---- */
 .kb-day .kb-badge {
-  font-size: 9px; font-weight: 700; line-height: 1.35; max-width: 100%;
-  padding: 1px 6px; border-radius: 999px; white-space: nowrap;
+  font-size: 9.5px; font-weight: 600; line-height: 1.35; max-width: 100%;
+  padding: 1px 5px; border-radius: 6px; white-space: nowrap;
   overflow: hidden; text-overflow: ellipsis;
-  background: color-mix(in srgb, var(--brand1) 16%, transparent);
+  background: color-mix(in srgb, var(--brand1) 13%, transparent);
   color: var(--brand1);
 }
-.kb-day .kb-badge-off { background: color-mix(in srgb, var(--ok) 16%, transparent); color: var(--ok); }
+.kb-day .kb-badge-off { background: color-mix(in srgb, var(--danger) 13%, transparent); color: var(--danger); }
 .kb-day .kb-badge-rev { background: color-mix(in srgb, var(--warn) 16%, transparent); color: var(--warn); }
 .kb-day.is-today .kb-badge { color: var(--brand1); }
-.kb-day.is-today .kb-badge-off { color: var(--ok); }
+.kb-day.is-today .kb-badge-off { color: var(--danger); }
 .kb-day.is-today .kb-badge-rev { color: var(--warn); }
-.kb-day.is-override { border-color: color-mix(in srgb, var(--brand1) 32%, transparent); }
-.kb-day.is-override.is-off { border-color: color-mix(in srgb, var(--ok) 42%, transparent); }
-.kb-day.is-override.is-today { border-color: transparent; }
+.kb-day.is-override { box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--brand1) 45%, transparent); }
+.kb-day.is-override.is-off { box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--danger) 45%, transparent); }
 
+/* ---- 上午 / 下午 / 晚上 分段行：色点药丸 + 0.75px 细线（Flutter _SectionRow） ---- */
 .kb-section {
+  --sec-color: #7C5CFA;
   position: relative; z-index: 1;
-  display: flex; align-items: center; gap: 8px;
-  padding: 0 10px; pointer-events: none;
-  color: var(--muted); font-size: 10px;
+  display: flex; align-items: center; justify-content: center; gap: 0;
+  padding: 0 8px; pointer-events: none;
+  color: var(--sec-color); font-size: 10.5px; font-weight: 600;
 }
 .kb-section::before,
 .kb-section::after {
-  content: ''; flex: 1; height: 1px;
-  background: color-mix(in srgb, currentColor 22%, transparent);
+  content: ''; flex: 1; height: 0.75px;
+  background: color-mix(in srgb, var(--sec-color) 18%, transparent);
 }
 .kb-section b {
-  padding: 2px 8px; border-radius: 999px;
-  background: var(--panel-2); font-size: 10px; font-weight: 700;
+  margin: 0 8px; padding: 2px 14px; border-radius: 999px;
+  background: color-mix(in srgb, var(--sec-color) 10%, transparent);
+  color: var(--sec-color); font-size: 10.5px; font-weight: 600; line-height: 1.4;
 }
-.kb-section-morning { color: var(--ok); }
-.kb-section-afternoon { color: var(--warn); }
-.kb-section-evening { color: var(--brand1); }
+.kb-section-morning { --sec-color: #10A672; }
+.kb-section-afternoon { --sec-color: #E6A23C; }
+.kb-section-evening { --sec-color: #7C5CFA; }
 
+/* ---- 课间行：居中的 surface 药丸文字（Flutter _BreakRow） ---- */
 .kb-break {
-  position: relative; display: flex; align-items: center;
-  color: var(--muted); font-size: 8.5px; pointer-events: none;
+  position: relative; z-index: 1; display: flex; align-items: center; justify-content: center;
+  color: var(--hint); font-size: 9.5px; pointer-events: none;
 }
 .kb-break span {
-  width: var(--kb-label-col); flex: none;
-  text-align: center; white-space: nowrap;
+  width: auto; flex: none; white-space: nowrap;
+  padding: 1px 8px; border-radius: 999px; background: var(--bg); text-align: center;
 }
-.kb-break::after {
-  content: ''; position: absolute;
-  left: calc(var(--kb-label-col) + 5px); right: 0; top: 50%;
-  border-top: 1px dashed color-mix(in srgb, var(--muted) 28%, transparent);
-}
+.kb-break::after { display: none; }
 
+/* ---- 时间格：透明底 + hairline（左/下），今日列叠 2.2% 主色、当前节 5.5% ---- */
 .kb-cell {
-  border-radius: 11px;
-  /* 透明度改为预混色：opacity<1 的每个元素都会拖慢合成光栅，一页几十个代价显著 */
-  background: color-mix(in srgb, var(--panel-2) 55%, transparent);
+  border-radius: 0;
+  background: transparent;
+  border-left: 0.5px solid var(--kb-line);
+  border-bottom: 0.5px solid var(--kb-line);
 }
-.kb-cell.is-today { background: color-mix(in srgb, var(--brand1) 8%, var(--panel-2)); }
-.kb-cell.is-now { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--brand1) 45%, transparent); }
-.kb-cell.is-override { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--brand1) 24%, transparent); background: color-mix(in srgb, var(--panel-2) 80%, transparent); }
-.kb-cell.is-override.is-off { box-shadow: none; background: color-mix(in srgb, var(--panel-2) 30%, transparent); }
+.kb-cell.is-today { background: color-mix(in srgb, var(--brand1) 2.5%, transparent); }
+.kb-cell.is-today.is-now { background: color-mix(in srgb, var(--brand1) 6%, transparent); }
+.kb-cell.is-now { background: color-mix(in srgb, var(--brand1) 5.5%, transparent); }
+.kb-cell.is-override { background: color-mix(in srgb, var(--brand1) 2%, transparent); }
+.kb-cell.is-override.is-off { background: color-mix(in srgb, var(--text) 3.5%, transparent); }
+.kb-cell.is-off { background: color-mix(in srgb, var(--text) 3.5%, transparent); }
 
+/* 当前时间线：红点 + 1.4px 细线，从时间列之后起画（Flutter _buildNowLine） */
 .kb-now-line {
   position: absolute; z-index: 10;
-  left: 0; right: 0;
-  height: 0; border-top: 2px solid #e5484d;
-  pointer-events: none; transform: translateY(-1px);
+  left: var(--kb-label-col); right: 0;
+  height: 0; border-top: 1.4px solid rgba(229, 72, 77, .78);
+  pointer-events: none; transform: none;
+}
+.kb-now-line::before {
+  content: ''; position: absolute; left: -3px; top: -4.4px;
+  width: 6px; height: 6px; border-radius: 50%; background: #E5484D;
 }
 
-/* ---- 课程卡片 ---- */
+/* ---- 课程卡片（Flutter _CourseCard：9px 圆角、对角渐变、彩色投影 22%） ---- */
 .kb-course {
-  position: relative; z-index: 2; overflow: hidden;
-  padding: 7px 8px; border-radius: 12px; cursor: pointer;
-  background: linear-gradient(150deg, var(--c1), var(--c2));
+  position: relative; z-index: 2; overflow: hidden; min-width: 0; min-height: 0;
+  padding: 5px 7px 5px; border-radius: 9px; cursor: pointer;
+  background: linear-gradient(135deg, var(--c1), var(--c2));
   color: #fff;
-  transition: transform .18s var(--ease-out);
+  box-shadow: 0 3px 8px color-mix(in srgb, var(--c1) 22%, transparent);
+  transition: filter .16s var(--ease-out), transform .16s var(--ease-out);
   animation: kbIn .35s cubic-bezier(.2, 1, .4, 1) both;
-  display: flex; flex-direction: column; gap: 3px; min-width: 0;
+  display: flex; flex-direction: column; gap: 2px;
 }
-@keyframes kbIn { from { opacity: 0; transform: scale(.9); } to { opacity: 1; transform: none; } }
-.kb-course:hover { transform: scale(1.02); }
+@keyframes kbIn { from { opacity: 0; transform: scale(.92); } to { opacity: 1; transform: none; } }
+.kb-course:hover { filter: brightness(1.06); }
 .kb-course:active { transform: scale(.98); }
 
 /* 触摸端（手机）：hover/active 缩放在拖拽起手时也会触发，白白多一次整卡重光栅，禁掉 */
 @media (hover: none) {
-  .kb-course:hover, .kb-course:active { transform: none; }
+  .kb-course:hover, .kb-course:active { transform: none; filter: none; }
 }
 .kb-course-name {
-  font-size: 12.5px; font-weight: 700; line-height: 1.25;
+  font-size: 12px; font-weight: 600; line-height: 1.16; letter-spacing: 0;
   overflow-wrap: anywhere;
 }
 .kb-course-info {
-  font-size: 10.5px; opacity: .92;
+  font-size: 9.8px; line-height: 1.12; color: rgba(255, 255, 255, .94); opacity: 1;
   white-space: normal; overflow-wrap: anywhere;
 }
-.kb-course-sub { font-size: 9.5px; opacity: .82; }
+.kb-course-sub { font-size: 9.2px; line-height: 1.12; color: rgba(255, 255, 255, .86); opacity: 1; }
 .kb-course-flag {
-  display: inline-block; margin-left: 4px; padding: 0 4px; border-radius: 5px;
-  background: rgba(255, 255, 255, .28); font-size: 8.5px; line-height: 1.4;
+  display: inline-block; margin-left: 4px; padding: 0 4px; border-radius: 4px;
+  background: rgba(255, 255, 255, .18); color: #fff; font-size: 8.5px; line-height: 1.45;
 }
 
-/* 专业答疑卡：与课程卡同形，用品牌紫 + 虚线描边区分（不是普通上课） */
+/* 专业答疑卡：紫渐变（#7C5CFA → #A78BFA），与课程卡同圆角 */
 .kb-course.kb-mentor {
   --c1: #7C5CFA; --c2: #A78BFA;
-  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .38);
+  margin: 2px;
+  box-shadow: 0 3px 8px rgba(124, 92, 250, .24);
 }
-.kb-course.kb-mentor .kb-course-name { font-size: 12px; }
+.kb-course.kb-mentor .kb-course-name { font-size: 11px; line-height: 1.15; }
 .kb-mentor-head { background: linear-gradient(135deg, #7C5CFA, #A78BFA); }
 
-/* 放假列里的活动块卡（校运会观赛等）：与答疑卡同形，用活力橙区分（强制集体活动） */
+/* 放假列里的活动块卡（校运会观赛等）：橙渐变（#F97316 → #FBBF24） */
 .kb-course.kb-event {
   --c1: #F97316; --c2: #FBBF24;
-  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .38);
+  margin: 2px;
+  box-shadow: 0 3px 8px rgba(249, 115, 22, .24);
+  border: 0.75px solid rgba(255, 255, 255, .65);
 }
-.kb-course.kb-event .kb-course-name { font-size: 12px; }
+.kb-course.kb-event .kb-course-name { font-size: 11px; }
 .kb-event-head { background: linear-gradient(135deg, #F97316, #FBBF24); }
 
 /* ---- 今日课程 ---- */
 .kb-today .card-title { margin-bottom: 10px; }
 .today-item {
-  display: flex; align-items: center; gap: 11px; padding: 10px 4px;
+  display: flex; align-items: center; gap: 12px; padding: 11px 4px;
   border-bottom: 1px solid var(--divider);
 }
 .today-item:last-of-type { border-bottom: none; }
-.today-bar { width: 4px; height: 34px; border-radius: 4px; flex: none; }
+.today-bar { width: 4px; height: 36px; border-radius: 4px; flex: none; }
 .today-main { flex: 1; min-width: 0; }
-.today-name { font-size: 14px; font-weight: 600; }
-.today-sub { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
-.today-status { font-size: 11px; color: var(--muted); white-space: nowrap; }
-.today-status.live { color: var(--ok); font-weight: 700; animation: pulse 1.4s ease-in-out infinite; }
-.today-status.soon { color: var(--brand1); }
-.today-status.done { opacity: .5; }
-@keyframes pulse { 50% { opacity: .45; } }
-.today-next {
-  margin-top: 10px; font-size: 12px; color: var(--muted);
-  background: var(--panel-2); padding: 8px 11px; border-radius: 10px;
+.today-name { font-size: 14px; font-weight: 500; color: var(--text); }
+.today-sub { font-size: 12px; color: var(--muted); margin-top: 2px; line-height: 1.4; }
+.today-status {
+  font-size: 11.5px; font-weight: 500; color: var(--muted); white-space: nowrap;
+  padding: 3px 9px; border-radius: 8px; background: var(--btn-bg);
 }
+.today-status.live { color: var(--ok); background: color-mix(in srgb, var(--ok) 12%, transparent); font-weight: 600; animation: pulse 1.4s ease-in-out infinite; }
+.today-status.soon { color: var(--brand1); background: color-mix(in srgb, var(--brand1) 12%, transparent); }
+.today-status.done { opacity: .6; background: transparent; }
+@keyframes pulse { 50% { opacity: .5; } }
+.today-next {
+  margin-top: 12px; font-size: 12.5px; color: var(--muted);
+  background: var(--bg); padding: 10px 12px; border-radius: 12px;
+  display: flex; align-items: center; gap: 6px;
+}
+.today-next svg, .today-next .bi { width: 16px; height: 16px; flex: none; }
 .today-mentor { cursor: pointer; }
 
 /* ---- 详情弹窗 ---- */
-.kb-detail-head { border-radius: 14px; padding: 14px 16px; color: #fff; }
-.kb-detail-name { font-size: 18px; font-weight: 700; }
-.kb-detail-time { font-size: 12px; opacity: .92; margin-top: 5px; }
-.detail-label { font-size: 12px; color: var(--muted); }
+.kb-detail-head { border-radius: 16px; padding: 16px 18px; color: #fff; }
+.kb-detail-name { font-size: 18px; font-weight: 600; }
+.kb-detail-time { font-size: 12.5px; opacity: .92; margin-top: 5px; }
+.detail-label { font-size: 12.5px; color: var(--muted); }
 
 /* 平板与手机：列宽压缩到屏幕宽度内，禁止横向滚动 */
 @media (max-width: 980px) {
-  .kb-page { padding: 8px; }
   .kb-grid {
     --kb-label-col: 38px;
     grid-template-columns: var(--kb-label-col) repeat(7, minmax(0, 1fr));
-    min-width: 0; gap: 4px;
+    grid-template-rows:
+      52px 22px repeat(3, 60px) 18px repeat(2, 60px)
+      22px repeat(2, 60px) 18px repeat(2, 60px)
+      22px repeat(3, 60px);
+    min-width: 0; gap: 0;
   }
 }
 
@@ -319,12 +352,12 @@
     --kb-label-col: 34px;
     grid-template-columns: var(--kb-label-col) repeat(7, minmax(0, 1fr));
     grid-template-rows:
-      48px 24px repeat(3, 68px) 16px repeat(2, 68px)
-      24px repeat(2, 68px) 16px repeat(2, 68px)
-      24px repeat(3, 68px);
-    gap: 3px; min-width: 0;
+      46px 20px repeat(3, 58px) 16px repeat(2, 58px)
+      20px repeat(2, 58px) 16px repeat(2, 58px)
+      20px repeat(3, 58px);
+    gap: 0; min-width: 0;
+    border-radius: 12px;
   }
-  .kb-page { padding: 6px; }
   .kb-corner { font-size: 10px; }
   .kb-slot { gap: 1px; padding: 0 1px; }
   .kb-slot b { font-size: 11.5px; }
@@ -336,8 +369,8 @@
   .kb-week { flex: 1; flex-wrap: wrap; row-gap: 8px; min-width: 0; }
   .kb-week-select { min-width: 0; flex: 1 1 72px; }
   .kb-week-text { min-width: 0; flex: 0 1 auto; }
-  .kb-week-text b { font-size: 15px; }
-  .kb-today-btn { flex: none; }   /* margin-left:auto 已在基础规则，靠右即可 */
+  .kb-week-text b { font-size: 16px; }
+  .kb-today-btn { flex: none; }
   .kb-bar { padding: 11px 12px; }
   .kb-tools {
     width: 100%;
@@ -351,32 +384,127 @@
   .kb-tools::-webkit-scrollbar { display: none; }
   .kb-tools .chip {
     flex: none;
-    padding: 7px 9px;
+    padding: 6px 9px;
     font-size: 11.5px;
     white-space: nowrap;
   }
-  .kb-course { padding: 5px 4px; border-radius: 9px; }
-  .kb-course-name { font-size: 10.5px; }
-  .kb-course-info { font-size: 9px; }
-  .kb-course-sub { font-size: 8px; line-height: 1.15; }
-  .kb-section { padding: 0 4px; gap: 3px; }
-  .kb-section b { padding: 1px 4px; font-size: 8.5px; }
-  .kb-break { font-size: 7px; }
-  .kb-break::after { left: calc(var(--kb-label-col) + 3px); }
+  .kb-course { padding: 4px 4px; border-radius: 7px; box-shadow: none; }
+  .kb-course-name { font-size: 10px; }
+  .kb-course-info { font-size: 8.2px; }
+  .kb-course-sub { font-size: 7.8px; line-height: 1.12; }
+  .kb-section { padding: 0 4px; }
+  .kb-section b { padding: 1px 8px; font-size: 9px; }
+  .kb-section::before, .kb-section::after { height: 0.75px; }
+  .kb-break { font-size: 8px; }
   .kb-extra-note { margin-left: 0; width: 100%; }
 }
 
 /* ---- 左右滑动切周（跟手拖动 / 松手滑出、回弹 / 新周滑入） ---- */
-/* 触摸手势完全交给原生 snap 滚动：不限 touch-action（pan-y 会禁止原生横滑）；
-   cursor 提示桌面鼠标可拖。拖动/抓取态光标由 JS inline 设置 */
-.kb-grid { touch-action: auto; cursor: grab; }
 @keyframes kb-in-next { from { transform: translateX(42%); opacity: .25; } to { transform: none; opacity: 1; } }
 @keyframes kb-in-prev { from { transform: translateX(-42%); opacity: .25; } to { transform: none; opacity: 1; } }
 .kb-grid.kb-in-next { animation: kb-in-next .22s ease both; }
 .kb-grid.kb-in-prev { animation: kb-in-prev .22s ease both; }
+/* 滑动提交后的渲染：卡片不再浮现 */
+.kb-grid.kb-quiet .kb-course { animation: none; }
 
-/* ---- 换周噪声抑制 ----
-   滑动切周是 Embla 分页（1.0.18）：kb-scroll 为视口、kb-page 为 slide，
-   拖动/快滑/惯性/中途抓停全由 Embla 处理；自写手势引擎与原生 snap 版
-   （ghost/仲裁/rAF transform/scrollend 结算）均已删除。 */
-.kb-grid.kb-quiet .kb-course { animation: none; }   /* 滑动提交后的渲染：卡片不再浮现 */
+/* ---- 考试安排 / 实验室值日 / 临时活动（移植自 Flutter 版，MD3 观感） ---- */
+.kb-exam-note {
+  background: color-mix(in srgb, #2563EB 9%, transparent);
+  border-color: color-mix(in srgb, #2563EB 26%, transparent);
+}
+.kb-exam-note > .icon, .kb-exam-note .kb-change-text b { color: #2563EB; }
+[data-theme="dark"] .kb-exam-note > .icon,
+[data-theme="dark"] .kb-exam-note .kb-change-text b { color: #A8C7FF; }
+.kb-duty-note {
+  background: color-mix(in srgb, #0EA5E9 9%, transparent);
+  border-color: color-mix(in srgb, #0EA5E9 26%, transparent);
+  cursor: pointer;
+}
+.kb-duty-note > .icon, .kb-duty-note .kb-change-text b { color: #0B84BD; }
+[data-theme="dark"] .kb-duty-note > .icon,
+[data-theme="dark"] .kb-duty-note .kb-change-text b { color: #7CD6FF; }
+
+.kb-exam-card { margin-top: 0; }
+.kb-exam-list { display: flex; flex-direction: column; gap: 6px; }
+.kb-exam-row {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 12px; border-radius: 12px; cursor: pointer;
+  background: color-mix(in srgb, var(--exam-c, #2563EB) 8%, transparent);
+  border: 0.75px solid color-mix(in srgb, var(--exam-c, #2563EB) 20%, transparent);
+  transition: background .16s var(--ease-out);
+}
+.kb-exam-row:hover { background: color-mix(in srgb, var(--exam-c, #2563EB) 13%, transparent); }
+.kb-exam-row.is-done { opacity: .55; }
+.kb-exam-date {
+  width: 52px; flex: none; display: flex; flex-direction: column; align-items: center; line-height: 1.2;
+  color: var(--exam-c, #2563EB);
+}
+.kb-exam-date b { font-size: 12px; font-weight: 600; }
+.kb-exam-date span { font-size: 10.5px; color: var(--muted); margin-top: 1px; }
+.kb-exam-bar { width: 3px; height: 34px; border-radius: 2px; flex: none; background: var(--exam-c, #2563EB); opacity: .6; }
+.kb-exam-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.kb-exam-title { font-size: 14px; font-weight: 500; color: var(--text); }
+.kb-exam-sub { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.kb-exam-status {
+  flex: none; font-size: 11px; font-weight: 500; color: var(--muted);
+  padding: 3px 9px; border-radius: 8px; background: var(--btn-bg); white-space: nowrap;
+}
+.kb-exam-status.is-live {
+  color: var(--exam-c, #2563EB); font-weight: 600;
+  background: color-mix(in srgb, var(--exam-c, #2563EB) 15%, transparent);
+}
+
+/* 课表网格里的考试块 / 活动块（Flutter _ExamCard / _ActivityCard：0.75px 白描边 + 白底标签） */
+.kb-course.kb-exam { z-index: 4; margin: 0; border: 0.75px solid rgba(255, 255, 255, .65); }
+.kb-exam-tag, .kb-activity-tag {
+  align-self: flex-start; padding: 0.5px 4px; border-radius: 4px;
+  background: rgba(255, 255, 255, .94); color: var(--c1, #2563EB);
+  font-size: 8.6px; font-weight: 700; line-height: 1.35;
+}
+.kb-course.kb-activity {
+  --c1: #F97316; --c2: #FBBF24; z-index: 3;
+  margin: 2px;
+  border: 0.75px solid rgba(255, 255, 255, .65);
+  box-shadow: 0 3px 8px rgba(249, 115, 22, .24);
+}
+.kb-course.kb-activity .kb-activity-tag { color: #F97316; }
+.kb-detail-kind {
+  display: inline-block; padding: 1px 6px; border-radius: 6px; margin-bottom: 6px;
+  background: rgba(255, 255, 255, .94); color: var(--brand1); font-size: 10.5px; font-weight: 700;
+}
+
+/* 实验室值日名单弹窗 */
+.kb-duty-roster { display: flex; flex-direction: column; gap: 10px; }
+.kb-duty-sub { font-size: 12.5px; color: var(--muted); }
+.kb-duty-hero {
+  padding: 16px 18px; border-radius: 18px; color: #fff;
+  background: linear-gradient(135deg, #0EA5E9, #4F6BFF);
+}
+.kb-duty-hero-label { font-size: 12px; opacity: .92; }
+.kb-duty-hero-week { font-size: 19px; font-weight: 600; margin-top: 4px; }
+.kb-duty-hero-line { font-size: 12.5px; opacity: .95; margin-top: 4px; }
+.kb-duty-hero-names { font-size: 11.5px; opacity: .85; margin-top: 3px; }
+.kb-duty-note { font-size: 12px; color: var(--muted); line-height: 1.55; }
+.kb-duty-week { padding: 11px 12px 8px; border-radius: 12px; background: var(--bg); border: 1px solid transparent; }
+.kb-duty-week.is-focus {
+  background: color-mix(in srgb, #0EA5E9 12%, transparent);
+  border-color: color-mix(in srgb, #0EA5E9 32%, transparent);
+}
+.kb-duty-week-head { display: flex; align-items: center; gap: 7px; }
+.kb-duty-week-head b { font-size: 13px; font-weight: 600; }
+.kb-duty-week-head span { font-size: 11px; color: var(--muted); }
+.kb-duty-badge {
+  margin-left: auto; padding: 1px 7px; border-radius: 6px; font-style: normal;
+  font-size: 10.5px; font-weight: 600; background: var(--btn-bg); color: var(--muted);
+}
+.kb-duty-badge.is-mine { background: color-mix(in srgb, #0EA5E9 15%, transparent); color: #0B84BD; }
+.kb-duty-room { display: flex; align-items: flex-start; gap: 9px; padding: 4px 0; font-size: 12.5px; }
+.kb-duty-room-no {
+  flex: none; width: 46px; text-align: center; padding: 1px 0; border-radius: 6px;
+  background: var(--btn-bg); font-size: 11px; font-weight: 600;
+}
+.kb-duty-room-names { flex: 1; min-width: 0; line-height: 1.5; overflow-wrap: anywhere; }
+.kb-duty-me { font-style: normal; flex: none; font-size: 11px; font-weight: 700; color: #0B84BD; }
+.kb-duty-room.is-me .kb-duty-room-no { background: color-mix(in srgb, #0EA5E9 15%, transparent); color: #0B84BD; }
+.kb-duty-room.is-me .kb-duty-room-names { color: #0B84BD; font-weight: 600; }
+.today-duty, .today-exam { cursor: pointer; }

@@ -137,7 +137,10 @@
       t = t === 'light' ? 'light' : 'dark';
       document.documentElement.dataset.theme = t;
       var mc = document.querySelector('meta[name="theme-color"]');
-      if (mc) mc.setAttribute('content', t === 'dark' ? '#11161D' : '#EEF1F5');
+      if (mc) {
+        var surface = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
+        mc.setAttribute('content', surface || (t === 'dark' ? '#10131b' : '#faf9ff'));
+      }
       /* daisyUI 主题也认 [data-theme]，但 swap 里的 theme-controller 勾选态必须同步，
          否则 :root:has(...:checked) 会与 [data-theme] 打架（勾选态特异性更高） */
       var swap = document.getElementById('theme-toggle');
@@ -281,9 +284,11 @@
   var REMOTE_KEY = 'panel.remote';
   var REMOTE_TOK_KEY = 'panel.remoteToken';
   var REMOTE_REV_KEY = 'panel.remoteRevs';
+  var REMOTE_LAST_KEY = 'panel.remoteLastSync';
   var DIRTY_KEY = 'panel.dirty';
   var flushing = false;
   var offlineWarned = false;
+  var lastRemoteEmpty = false;
 
   function loadJSON(key, fallback) {
     try {
@@ -301,18 +306,40 @@
   function persistRevs() { saveJSON(REV_KEY, revs); }
   function persistQueue() { saveJSON(QUEUE_KEY, queue); }
 
-  var remoteUrl = loadJSON(REMOTE_KEY, '') || '';
+  var CLOUD_DEFAULT_URL = (BOOT.cloudSync && BOOT.cloudSync.url)
+    ? String(BOOT.cloudSync.url).trim().replace(/\/+$/, '') : '';
+  var remoteUrl = loadJSON(REMOTE_KEY, '') || CLOUD_DEFAULT_URL;
   var remoteToken = loadJSON(REMOTE_TOK_KEY, '') || '';
   var remoteRevs = loadJSON(REMOTE_REV_KEY, {});
   var dirtyMods = loadJSON(DIRTY_KEY, {});
   function persistRemoteRevs() { saveJSON(REMOTE_REV_KEY, remoteRevs); }
   function persistDirty() { saveJSON(DIRTY_KEY, dirtyMods); }
   function setRemote(url, token) {
-    remoteUrl = String(url || '').trim().replace(/\/+$/, '');
+    var nextUrl = String(url || '').trim().replace(/\/+$/, '');
+    if (nextUrl !== remoteUrl) {
+      remoteRevs = {};
+      persistRemoteRevs();
+      lastRemoteEmpty = false;
+    }
+    remoteUrl = nextUrl;
     remoteToken = String(token || '').trim();
     saveJSON(REMOTE_KEY, remoteUrl);
     saveJSON(REMOTE_TOK_KEY, remoteToken);
   }
+  function clearRemote() {
+    remoteUrl = '';
+    remoteToken = '';
+    remoteRevs = {};
+    lastRemoteEmpty = false;
+    try {
+      localStorage.removeItem(REMOTE_KEY);
+      localStorage.removeItem(REMOTE_TOK_KEY);
+      localStorage.removeItem(REMOTE_REV_KEY);
+      localStorage.removeItem(REMOTE_LAST_KEY);
+    } catch (e) {}
+  }
+  function remoteEnabled() { return !!remoteUrl && !!(remoteToken || TOKEN); }
+  function remoteLastSync() { return Number(loadJSON(REMOTE_LAST_KEY, 0)) || 0; }
   function effectiveToken() { return remoteToken || TOKEN; }
   function markDirty(mod) { dirtyMods[mod] = 1; persistDirty(); }
   function clearDirty(mod) { if (dirtyMods[mod]) { delete dirtyMods[mod]; persistDirty(); } }
@@ -415,10 +442,7 @@
 
   /** 推送本地文档到云端（带 baseRev）；409 → 云端优先拉回本地 */
   function pushMod(mod, doc) {
-    var body = { value: doc };
-    if (remoteRevs[mod] !== undefined && remoteRevs[mod] !== null && remoteRevs[mod] !== 0) {
-      body.baseRev = remoteRevs[mod];
-    }
+    var body = { value: doc, baseRev: remoteRevs[mod] || 0 };
     return remoteHttp('set', mod, '', body).then(function (r) {
       try {
         interpretRemote(r, mod);
@@ -436,6 +460,15 @@
         if (e && e.status) return { pushed: false, error: e.message };
         throw e;
       }
+      clearDirty(mod);
+      return { pushed: true };
+    });
+  }
+
+  /** 强制上传本机文档，忽略云端版本（用于首次初始化 / 人工覆盖） */
+  function pushModForce(mod, doc) {
+    return remoteHttp('set', mod, '', { value: doc, force: true }).then(function (r) {
+      interpretRemote(r, mod);
       clearDirty(mod);
       return { pushed: true };
     });
@@ -463,20 +496,171 @@
     });
   }
 
-  /** 对全部（或指定）模块执行一次双向同步 */
-  function syncRemote(opts) {
+  /** 逐模块同步（兼容 PHP 端；Cloudflare 正常走下面的批量接口） */
+  function syncRemotePerModule(opts) {
     opts = opts || {};
-    if (!remoteUrl) return Promise.resolve({ skipped: 'no-remote' });
+    if (!remoteEnabled()) return Promise.resolve({ skipped: 'no-remote' });
     var mods = (opts.mods && opts.mods.length) ? opts.mods
       : META.map(function (m) { return m.id; });
     var out = {};
     var chain = Promise.resolve();
     mods.forEach(function (mod) {
       chain = chain.then(function () {
+        if (opts.forcePush) {
+          return api.get(mod).then(function (doc) {
+            return pushModForce(mod, doc);
+          }).then(function (r) {
+            out[mod] = r;
+          }, function (err) {
+            out[mod] = { error: err.message };
+          });
+        }
+        if (opts.forcePull) {
+          return remoteHttp('get', mod, '').then(function (r) {
+            var data = interpretRemote(r, mod);
+            if (!data || typeof data !== 'object' || !Object.keys(data).length) {
+              out[mod] = { upToDate: true };
+              return;
+            }
+            return pullMod(mod, data).then(function (pr) {
+              clearDirty(mod);
+              out[mod] = { pulled: pr.pulled };
+            });
+          }, function (err) {
+            out[mod] = { error: err.message };
+          });
+        }
         return syncModRemote(mod).then(function (r) { out[mod] = r; });
       });
     });
-    return chain.then(function () { return out; });
+    return chain.then(function () {
+      saveJSON(REMOTE_LAST_KEY, Date.now());
+      return out;
+    });
+  }
+
+  /**
+   * 批量同步：7 个模块一次请求（Cloudflare Worker 的 a=sync）。
+   * 请求只带 dirty 模块的完整文档；非 dirty 模块只带上次看到的 rev。
+   */
+  function syncRemoteBatch(opts) {
+    opts = opts || {};
+    var mods = (opts.mods && opts.mods.length) ? opts.mods
+      : META.map(function (m) { return m.id; });
+    var payload = { modules: {} };
+
+    mods.forEach(function (mod) {
+      var dirty = !!dirtyMods[mod] || opts.forcePush === true;
+      var item = { rev: remoteRevs[mod] || 0, dirty: dirty };
+      if (dirty) {
+        item.doc = readLocMod(mod);
+        if (opts.forcePush) item.force = true;
+      } else if (opts.forcePull) {
+        item.pull = true;
+      }
+      payload.modules[mod] = item;
+    });
+
+    return remoteHttp('sync', 'all', '', payload).then(function (r) {
+      if (r.status === 401) throw new Error('令牌不正确（401），请检查 Worker 的 PANEL_TOKEN');
+      if (!r.body || r.body.ok !== true || !r.body.results) {
+        var e = new Error(r.body && r.body.error ? r.body.error : '批量同步失败（HTTP ' + r.status + '）');
+        e.status = r.status;
+        throw e;
+      }
+      lastRemoteEmpty = r.body.empty === true;
+      var results = r.body.results;
+      var out = {};
+      var chain = Promise.resolve();
+
+      mods.forEach(function (mod) {
+        var res = results[mod];
+        chain = chain.then(function () {
+          if (!res) {
+            out[mod] = { error: '云端未返回该模块' };
+            return;
+          }
+          if (res.rev !== undefined && res.rev !== null) updateRemoteRevs(mod, res.rev);
+          if (res.error) {
+            out[mod] = { error: res.error };
+            return;
+          }
+          if (res.conflict) {
+            if (res.doc && typeof res.doc === 'object') {
+              return pullMod(mod, res.doc).then(function (pr) {
+                if (pr.pulled) clearDirty(mod);
+                out[mod] = { pushed: false, conflict: true, pulled: pr.pulled };
+              });
+            }
+            clearDirty(mod);
+            out[mod] = { pushed: false, conflict: true };
+            return;
+          }
+          if (res.pushed) {
+            clearDirty(mod);
+            out[mod] = { pushed: true };
+            return;
+          }
+          if (res.pulled) {
+            if (!res.doc || typeof res.doc !== 'object') {
+              out[mod] = { error: '云端未返回文档' };
+              return;
+            }
+            return pullMod(mod, res.doc).then(function (pr) {
+              clearDirty(mod);
+              out[mod] = { pulled: pr.pulled };
+            });
+          }
+          out[mod] = { upToDate: true };
+        });
+      });
+
+      return chain.then(function () {
+        saveJSON(REMOTE_LAST_KEY, Date.now());
+        return out;
+      });
+    });
+  }
+
+  /** 对全部（或指定）模块执行一次双向同步 */
+  function syncRemote(opts) {
+    opts = opts || {};
+    if (!remoteEnabled()) return Promise.resolve({ skipped: 'no-remote' });
+    if (GH && opts.batch !== false) {
+      return syncRemoteBatch(opts).catch(function (err) {
+        // 老服务端没有 a=sync（例如 PHP）时退回逐模块同步
+        if (err && (err.status === 404 || err.status === 405)) return syncRemotePerModule(opts);
+        throw err;
+      });
+    }
+    return syncRemotePerModule(opts);
+  }
+
+  /** 首次初始化 / 人工覆盖：把本机全部模块强制上传到云端 */
+  function syncPushAll() {
+    return syncRemote({ forcePush: true });
+  }
+
+  /** 人工恢复：用云端全部模块强制覆盖本机 */
+  function syncPullAll() {
+    return syncRemote({ forcePull: true });
+  }
+
+  /** 测试云端地址 + 令牌（拿 todos 的 rev，不修改数据） */
+  function testRemote() {
+    if (!remoteUrl) return Promise.reject(new Error('请先填写云端地址'));
+    if (!effectiveToken()) return Promise.reject(new Error('请先填写云端令牌'));
+    return remoteHttp('get', 'todos', '').then(function (r) {
+      if (r.status === 401) throw new Error('令牌不正确（401），请检查 Worker 的 PANEL_TOKEN');
+      if (r.status === 404) throw new Error('云端地址不对（404），请检查 Worker 域名');
+      if (!r.body || r.body.ok !== true) {
+        throw new Error(r.body && r.body.error ? r.body.error : '云端返回异常（HTTP ' + r.status + '）');
+      }
+      return { rev: parseInt(r.rev, 10) || 0 };
+    }, function (err) {
+      if (err instanceof TypeError) throw new Error('连不上云端，请检查域名 / 网络');
+      throw err;
+    });
   }
 
   /* --- 本地镜像：与 lib/Storage.php 行为一致，用于离线乐观更新 --- */
@@ -613,7 +797,7 @@
         flushing = false;
         offlineWarned = false;
         if (done) { try { ui.toast('已同步 ' + done + ' 条本地改动', 'success'); } catch (e) {} }
-        if (remoteUrl) syncRemote();
+        if (remoteEnabled()) syncRemote().catch(function () {});
         return Promise.resolve(done);
       }
       var op = queue[0];
@@ -705,9 +889,10 @@
     }
     var doc = readLocMod(mod);
     if (action === 'set') {
-      setPathLocal(doc, path, body.value);
+      if (!path) doc = body.value;
+      else setPathLocal(doc, path, body.value);
       writeLocMod(mod, doc);
-      return Promise.resolve({ status: 200, body: { ok: true, data: getPathLocal(doc, path) } });
+      return Promise.resolve({ status: 200, body: { ok: true, data: path ? getPathLocal(doc, path) : doc } });
     }
     if (action === 'save') {
       var item = body.value;
@@ -1114,6 +1299,88 @@
       return handle;
     },
 
+    /* MD3 底部抽屉（Modal Bottom Sheet）：承载课程/考试/值日/活动详情与编辑表单。
+       原生 dialog 同样提供遮罩、Esc 与顶层聚焦；从屏幕底部滑出，桌面最宽 640px，手机全宽。
+       返回句柄与 ui.modal 一致（close/root/body/box/dismissible）。 */
+    drawer: function (opt) {
+      opt = opt || {};
+      var body = el('div', {
+        class: 'modal-body' + (opt.bodyClass ? ' ' + opt.bodyClass : '')
+      });
+      append(body, typeof opt.body === 'function' ? opt.body() : opt.body);
+
+      var closeBtn = el('button', {
+        class: 'btn btn-circle btn-ghost btn-sm', type: 'button', 'aria-label': '关闭',
+        html: iconHtml('close'), onclick: function () { close(); }
+      });
+
+      var box = el('div', { class: 'pd-drawer-panel' },
+        el('div', { class: 'modal-head' },
+          el('h3', { text: opt.title || '' }),
+          closeBtn),
+        body);
+
+      if (opt.actions && opt.actions.length) {
+        var foot = el('div', { class: 'modal-foot' });
+        opt.actions.forEach(function (a) {
+          var btn = el('button', {
+            type: 'button',
+            class: 'btn ' + (a.class || ''),
+            onclick: function () {
+              var r = a.onClick ? a.onClick(close, box) : undefined;
+              if (r !== false && a.closeOnClick !== false) close();
+            }
+          }, a.label);
+          foot.appendChild(btn);
+        });
+        box.appendChild(foot);
+      }
+
+      var dlg = el('dialog', { class: 'pd-drawer', 'aria-label': opt.title || '详情' }, box);
+      var handle = { close: close, root: dlg, body: body, box: box, dismissible: opt.dismissible !== false };
+      var cleaned = false, closing = false;
+
+      function cleanup() {
+        if (cleaned) return;
+        cleaned = true;
+        dlg.remove();
+        modalStack = modalStack.filter(function (m) { return m !== handle; });
+        if (opt.onClose) opt.onClose();
+      }
+      function close() {
+        if (closing) return;
+        if (!dlg.open) { cleanup(); return; }
+        closing = true;
+        dlg.classList.add('is-closing');
+        setTimeout(function () {
+          if (dlg.open) { try { dlg.close(); } catch (e) { cleanup(); } }
+          else cleanup();
+        }, 200);
+      }
+
+      /* 关闭统一落到 dialog 的 close 事件；Esc 先拦下走关闭动画 */
+      dlg.addEventListener('close', cleanup);
+      dlg.addEventListener('cancel', function (e) {
+        e.preventDefault();
+        if (opt.dismissible !== false) close();
+      });
+      dlg.addEventListener('mousedown', function (e) {
+        if (e.target === dlg && opt.dismissible !== false) close();
+      });
+
+      modalRoot.appendChild(dlg);
+      if (typeof dlg.showModal === 'function') dlg.showModal();
+      else dlg.setAttribute('open', '');
+      modalStack.push(handle);
+
+      setTimeout(function () {
+        var first = body.querySelector('input,textarea,select,button');
+        if (first && opt.focus !== false) { try { first.focus(); } catch (e) {} }
+      }, 220);
+
+      return handle;
+    },
+
     confirm: function (msg, opt) {
       opt = opt || {};
       return new Promise(function (resolve) {
@@ -1210,7 +1477,7 @@
         ? opt.actions
         : [{ label: opt.cancelText || '取消', class: 'btn-ghost' }];
 
-      var m = ui.modal({
+      var m = ui.drawer({
         title: opt.title || '编辑',
         body: [wrap, errorLine],
         onClose: function () { if (draftKey) util.draft.clear(draftKey); },
@@ -1333,6 +1600,7 @@
     var meta = metaMap.get(id);
     var view = ensureView(id);
     setActiveNav(id);
+    document.documentElement.dataset.view = id;
     showMeta(meta);
 
     if (pushHash !== false && location.hash !== '#/' + id) {
@@ -1485,15 +1753,644 @@
 
     // 同步：联网事件 + 启动时回放离线队列 + 云端双向同步
     function syncAfterFlush() {
-      return flushQueue().then(function () { if (remoteUrl) syncRemote(); });
+      return flushQueue().then(function () {
+        if (remoteEnabled()) return syncRemote().catch(function () {});
+      });
     }
     window.addEventListener('online', function () { syncAfterFlush(); });
     if (queue.length) setTimeout(syncAfterFlush, 800);
-    else if (remoteUrl) setTimeout(syncRemote, 1800);
+    else if (remoteEnabled()) setTimeout(function () { syncRemote().catch(function () {}); }, 1800);
 
-    // 无 PHP 模式：启动后自动检查云端是否有新备份（有差异会弹窗，不会静默覆盖）
-    if (GH && !BOOT.readOnly) setTimeout(ghAutoSync, 3000);
+    // 无 PHP 模式：配置了 Cloudflare 同步后，不再弹 GitHub 备份对账（避免两套同步互相打扰）
+    if (GH && !BOOT.readOnly && !remoteEnabled()) setTimeout(ghAutoSync, 3000);
+
+    // 提醒引擎：只读公共站不弹系统通知
+    if (!BOOT.readOnly) setTimeout(function () { remind.start(); }, 1500);
   }
+
+  /* ---------------- 提醒引擎（上课提醒 / 待办 / 死线 / 24 小时常驻通知） ----------------
+     移植自 Flutter 版 notification_service + models 的循环待办算法：
+     · 设置存 localStorage（panel.appSettings），不随模块数据同步
+     · 浏览器 / Electron 都用 Web Notification；页面开着就每 15 秒巡检一次，
+       切回前台会立即补跑（util.ticker）
+     · 每条提醒按 key 去重（localStorage panel.notifyFired），只弹一次
+     · 24 小时常驻通知：进入截止前 24 小时贴出，条目完成/删除后自动关闭 */
+  var APP_SET_KEY = 'panel.appSettings';
+  var FIRED_KEY = 'panel.notifyFired';
+  var URGENT_KEY = 'panel.urgentPosted';
+  var R_PAD = function (n) { return n < 10 ? '0' + n : '' + n; };
+  var R_DEFAULT_PRESETS = [
+    { id: 'preset-0', name: '到点提醒', minutes: [0] },
+    { id: 'preset-30', name: '提前 30 分钟', minutes: [30] },
+    { id: 'preset-60', name: '提前 1 小时', minutes: [60] },
+    { id: 'preset-1d', name: '提前 1 天', minutes: [1440] },
+    { id: 'preset-1d1h', name: '提前 1 天 + 1 小时', minutes: [1440, 60] }
+  ];
+  function rDefaultSettings() {
+    return {
+      courseReminderEnabled: true,
+      courseReminderMinutes: 20,
+      urgentOngoingEnabled: true,
+      reminderPresets: R_DEFAULT_PRESETS.map(function (p) {
+        return { id: p.id, name: p.name, minutes: p.minutes.slice() };
+      })
+    };
+  }
+  function rReminderList(raw) {
+    var out = [];
+    if (Array.isArray(raw)) raw.forEach(function (v) {
+      v = parseInt(v, 10);
+      if (!isNaN(v) && v >= 0 && out.indexOf(v) < 0) out.push(v);
+    });
+    return out.sort(function (a, b) { return a - b; });
+  }
+  function rReminderOne(m) {
+    m = Number(m) || 0;
+    if (m === 0) return '到点';
+    if (m % 10080 === 0) return (m / 10080) + ' 周前';
+    if (m % 1440 === 0) return (m / 1440) + ' 天前';
+    if (m % 60 === 0) return (m / 60) + ' 小时前';
+    return m + ' 分钟前';
+  }
+  function rReminderSummary(raw) {
+    var list = rReminderList(raw);
+    if (!list.length) return '不提醒';
+    return list.map(rReminderOne).join(' + ');
+  }
+  function rDateKey(d) { return d.getFullYear() + '-' + R_PAD(d.getMonth() + 1) + '-' + R_PAD(d.getDate()); }
+  function rTimeKey(d) { return R_PAD(d.getHours()) + ':' + R_PAD(d.getMinutes()); }
+  function rParseDate(s) {
+    var m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(String(s || ''));
+    if (!m) return null;
+    var d = new Date(+m[1], +m[2] - 1, +m[3]);
+    return isNaN(d.getTime()) ? null : d;
+  }
+  function rParseDateTime(s) {
+    var m = /^(\d{4})-(\d{1,2})-(\d{1,2})[T ](\d{1,2}):(\d{2})/.exec(String(s || ''));
+    if (!m) return null;
+    var d = new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]);
+    return isNaN(d.getTime()) ? null : d;
+  }
+  function rHM(s) {
+    var p = String(s || '').split(':');
+    var h = parseInt(p[0], 10), mi = p.length > 1 ? parseInt(p[1], 10) : 0;
+    return { h: isNaN(h) ? 0 : h, m: isNaN(mi) ? 0 : mi };
+  }
+  function rMinutesOf(s) { var t = rHM(s); return t.h * 60 + t.m; }
+  function rMondayOf(d) {
+    var x = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    x.setDate(x.getDate() - ((x.getDay() + 6) % 7));
+    return x;
+  }
+  function rWeekOfDate(doc, date) {
+    var st = doc && doc.settings ? rParseDate(doc.settings.termStart) : null;
+    if (!st) return 0;
+    return Math.round((rMondayOf(date) - rMondayOf(st)) / 604800000) + 1;
+  }
+  /** 某天的上课方案（调休补课 / 放假），与 timetable 模块 planFor 口径一致 */
+  function rPlanFor(doc, date) {
+    var key = rDateKey(date);
+    var swaps = (doc && doc.settings && Array.isArray(doc.settings.swaps)) ? doc.settings.swaps : [];
+    var i, e, f, t;
+    for (i = 0; i < swaps.length; i++) {
+      e = swaps[i];
+      if (e && e.mode === 'off' && e.date === key) return { kind: 'off' };
+    }
+    for (i = 0; i < swaps.length; i++) {
+      e = swaps[i];
+      if (e && e.date === key && e.from && (e.mode === 'swap' || e.mode === 'add')) {
+        f = rParseDate(e.from);
+        if (f) return { kind: 'map', srcDay: ((f.getDay() + 6) % 7) + 1, week: rWeekOfDate(doc, f) };
+      }
+    }
+    for (i = 0; i < swaps.length; i++) {
+      e = swaps[i];
+      if (e && e.mode === 'swap' && e.from === key && e.date) {
+        t = rParseDate(e.date);
+        if (t) return { kind: 'map', srcDay: ((t.getDay() + 6) % 7) + 1, week: rWeekOfDate(doc, t) };
+      }
+    }
+    return { kind: 'normal', srcDay: ((date.getDay() + 6) % 7) + 1, week: rWeekOfDate(doc, date) };
+  }
+  function rOverridePlace(doc, dateKey, courseId) {
+    var list = (doc && doc.settings && Array.isArray(doc.settings.overrides)) ? doc.settings.overrides : [];
+    for (var i = 0; i < list.length; i++) {
+      var o = list[i];
+      if (o && o.date === dateKey && o.course === courseId) return o.place || '';
+    }
+    return '';
+  }
+
+  /* --- 循环待办算法（与 Flutter TodoItem 完全同口径） --- */
+  function rIsRecurring(t) {
+    return ['daily', 'weekly', 'monthly', 'yearly'].indexOf(String((t && t.repeat) || '')) >= 0;
+  }
+  function rTodoDue(t) {
+    if (!t || !t.due || !t.dueTime) return null;
+    return rParseDateTime(t.due + 'T' + t.dueTime);
+  }
+  function rEffectiveWeekdays(t) {
+    var arr = (Array.isArray(t.repeatWeekdays) ? t.repeatWeekdays : [])
+      .map(function (v) { return parseInt(v, 10); })
+      .filter(function (d, i, a) { return d >= 1 && d <= 7 && a.indexOf(d) === i; })
+      .sort(function (a, b) { return a - b; });
+    if (arr.length) return arr;
+    var d = parseInt(t.repeatDay, 10) || 1;
+    return [Math.min(7, Math.max(1, d))];
+  }
+  function rEffectiveMonthDays(t) {
+    var arr = (Array.isArray(t.repeatMonthDays) ? t.repeatMonthDays : [])
+      .map(function (v) { return parseInt(v, 10); })
+      .filter(function (d, i, a) { return d >= 1 && d <= 31 && a.indexOf(d) === i; })
+      .sort(function (a, b) { return a - b; });
+    if (arr.length) return arr;
+    var d = parseInt(t.repeatDay, 10) || 1;
+    return [Math.min(31, Math.max(1, d))];
+  }
+  function rEffectiveYearlyDates(t) {
+    var seen = {}, list = [];
+    (Array.isArray(t.repeatYearlyDates) ? t.repeatYearlyDates : []).forEach(function (raw) {
+      raw = parseInt(raw, 10);
+      if (isNaN(raw)) return;
+      var month = Math.floor(raw / 100), day = raw % 100;
+      if (month >= 1 && month <= 12 && day >= 1 && day <= 31 && !seen[month * 100 + day]) {
+        seen[month * 100 + day] = 1;
+        list.push({ month: month, day: day });
+      }
+    });
+    if (!list.length) {
+      var mo = Math.min(12, Math.max(1, parseInt(t.repeatMonth, 10) || 1));
+      var dy = Math.min(31, Math.max(1, parseInt(t.repeatDay, 10) || 1));
+      list.push({ month: mo, day: dy });
+    }
+    list.sort(function (a, b) { return a.month - b.month || a.day - b.day; });
+    return list;
+  }
+  /** 返回严格晚于 after 的下一次循环时间 */
+  function rNextOccurrence(t, after) {
+    if (!rIsRecurring(t)) return null;
+    var tm = rHM(t.dueTime || '09:00');
+    var cand, d, i, j, y, mo, days, dates, list, dim;
+    if (t.repeat === 'daily') {
+      cand = new Date(after.getFullYear(), after.getMonth(), after.getDate(), tm.h, tm.m, 0, 0);
+      if (!(cand > after)) cand = new Date(cand.getTime() + 86400000);
+      return cand;
+    }
+    if (t.repeat === 'weekly') {
+      var targets = rEffectiveWeekdays(t);
+      for (var delta = 0; delta <= 7; delta++) {
+        d = new Date(after.getFullYear(), after.getMonth(), after.getDate());
+        d.setDate(d.getDate() + delta);
+        if (targets.indexOf(((d.getDay() + 6) % 7) + 1) < 0) continue;
+        cand = new Date(d.getFullYear(), d.getMonth(), d.getDate(), tm.h, tm.m, 0, 0);
+        if (cand > after) return cand;
+      }
+      return null;
+    }
+    if (t.repeat === 'monthly') {
+      days = rEffectiveMonthDays(t);
+      y = after.getFullYear(); mo = after.getMonth();
+      for (i = 0; i < 24; i++) {
+        dim = new Date(y, mo + 1, 0).getDate();
+        var ds = days.map(function (x) { return Math.min(x, dim); })
+          .filter(function (x, k, a) { return x >= 1 && a.indexOf(x) === k; })
+          .sort(function (a, b) { return a - b; });
+        for (j = 0; j < ds.length; j++) {
+          cand = new Date(y, mo, ds[j], tm.h, tm.m, 0, 0);
+          if (cand > after) return cand;
+        }
+        mo++; if (mo > 11) { mo = 0; y++; }
+      }
+      return null;
+    }
+    if (t.repeat === 'yearly') {
+      dates = rEffectiveYearlyDates(t);
+      for (i = 0; i < 12; i++) {
+        y = after.getFullYear() + i;
+        list = dates.map(function (x) {
+          dim = new Date(y, x.month, 0).getDate();
+          return new Date(y, x.month - 1, Math.min(x.day, dim), tm.h, tm.m, 0, 0);
+        }).sort(function (a, b) { return a - b; });
+        for (j = 0; j < list.length; j++) if (list[j] > after) return list[j];
+      }
+      return null;
+    }
+    return null;
+  }
+  function rUpcomingTodo(t, now) {
+    var out = [];
+    if (!rIsRecurring(t)) return out;
+    var count = t.repeat === 'daily' ? 14 : t.repeat === 'weekly' ? 8 : t.repeat === 'monthly' ? 6 : 3;
+    var stored = rTodoDue(t);
+    var cursor = stored && stored > now ? new Date(stored.getTime() - 1000) : now;
+    for (var i = 0; i < count; i++) {
+      var nx = rNextOccurrence(t, cursor);
+      if (!nx) break;
+      out.push(nx);
+      cursor = nx;
+    }
+    return out;
+  }
+  /** 完成本次循环并推进到下一次（与 Flutter completeOccurrence 一致） */
+  function rCompleteOccurrence(t, now) {
+    now = now || new Date();
+    t.lastDoneAt = now.toISOString();
+    t.repeatDone = (parseInt(t.repeatDone, 10) || 0) + 1;
+    t.done = false;
+    t.doneAt = '';
+    var current = rTodoDue(t);
+    var base = current && current > now ? current : now;
+    var next = rNextOccurrence(t, base);
+    if (next) {
+      t.due = rDateKey(next);
+      t.dueTime = rTimeKey(next);
+    }
+    return next;
+  }
+  function rRepeatLabel(t) {
+    if (!rIsRecurring(t)) return '';
+    if (t.repeat === 'daily') return '每天';
+    if (t.repeat === 'weekly') {
+      var W = ['一', '二', '三', '四', '五', '六', '日'];
+      return '每周' + rEffectiveWeekdays(t).map(function (d) { return W[d - 1]; }).join('、');
+    }
+    if (t.repeat === 'monthly') {
+      return '每月' + rEffectiveMonthDays(t).join('、') + '日';
+    }
+    if (t.repeat === 'yearly') {
+      return '每年' + rEffectiveYearlyDates(t).map(function (x) { return x.month + '月' + x.day + '日'; }).join('、');
+    }
+    return '';
+  }
+
+  var remind = (function () {
+    var docs = { timetable: null, todos: null, deadlines: null };
+    var dataAt = 0;
+    var loadingDocs = null;
+    var fired = loadJSON(FIRED_KEY, {});
+    var posted = loadJSON(URGENT_KEY, {});
+    var liveNotifs = {};   // key -> Notification 对象（仅本次会话，用于完成后关闭）
+    var started = false;
+
+    function settings() {
+      var raw = loadJSON(APP_SET_KEY, null) || {};
+      var def = rDefaultSettings();
+      var presets = Array.isArray(raw.reminderPresets)
+        ? raw.reminderPresets.map(function (p) {
+            return {
+              id: String((p && p.id) || ('preset-' + Math.random().toString(36).slice(2, 7))),
+              name: String((p && p.name) || '提醒预设'),
+              minutes: rReminderList(p && p.minutes)
+            };
+          })
+        : def.reminderPresets;
+      var minutes = parseInt(raw.courseReminderMinutes, 10);
+      if (isNaN(minutes)) minutes = 20;
+      return {
+        courseReminderEnabled: raw.courseReminderEnabled !== false,
+        courseReminderMinutes: Math.min(240, Math.max(0, minutes)),
+        urgentOngoingEnabled: raw.urgentOngoingEnabled !== false,
+        reminderPresets: presets
+      };
+    }
+    function save(patch) {
+      var next = Object.assign(settings(), patch || {});
+      next.courseReminderMinutes = Math.min(240, Math.max(0, parseInt(next.courseReminderMinutes, 10) || 0));
+      saveJSON(APP_SET_KEY, next);
+      scheduleSoon(200);
+      return next;
+    }
+    function supported() {
+      return typeof window.Notification !== 'undefined';
+    }
+    function permission() {
+      if (!supported()) return 'unsupported';
+      return Notification.permission;
+    }
+    function requestPermission() {
+      if (!supported()) return Promise.resolve('unsupported');
+      try {
+        var r = Notification.requestPermission();
+        return (r && typeof r.then === 'function') ? r : Promise.resolve(Notification.permission);
+      } catch (e) { return Promise.resolve(permission()); }
+    }
+    function nativeNotify(title, body, opt) {
+      opt = opt || {};
+      if (!supported()) return null;
+      try {
+        var opts = { body: body || '', tag: opt.tag || ('panel-' + Date.now()) };
+        if (opt.ongoing) { opts.requireInteraction = true; opts.silent = false; }
+        var n = new Notification(title, opts);
+        n.onclick = function () {
+          try { window.focus(); } catch (e) {}
+          if (opt.mod && metaMap.has(opt.mod)) navigate(opt.mod);
+          try { n.close(); } catch (e) {}
+        };
+        return n;
+      } catch (e) { return null; }
+    }
+    function showTest() {
+      if (!supported()) return Promise.reject(new Error('当前环境不支持系统通知'));
+      if (Notification.permission === 'denied') return Promise.reject(new Error('通知权限已被拒绝，请在浏览器/系统设置里允许'));
+      var run = function () {
+        var n = nativeNotify('测试通知 · 炫酷个人面板', '通知已开启，上课与截止提醒会出现在这里');
+        if (!n) throw new Error('浏览器未允许通知');
+        return true;
+      };
+      if (Notification.permission === 'granted') {
+        try { run(); return Promise.resolve(true); } catch (e) { return Promise.reject(e); }
+      }
+      return requestPermission().then(function (p) {
+        if (p !== 'granted') throw new Error('未获得通知权限');
+        return run();
+      });
+    }
+
+    function loadDocs() {
+      if (loadingDocs) return loadingDocs;
+      var get = function (mod) { return api.get(mod).catch(function () { return null; }); };
+      loadingDocs = Promise.all([get('timetable'), get('todos'), get('deadline')]).then(function (arr) {
+        if (arr[0]) docs.timetable = arr[0];
+        if (arr[1]) docs.todos = Array.isArray(arr[1]) ? arr[1] : (arr[1] && Array.isArray(arr[1].items) ? arr[1].items : docs.todos);
+        if (arr[2]) docs.deadlines = arr[2];
+        dataAt = Date.now();
+        loadingDocs = null;
+        return docs;
+      }, function () { loadingDocs = null; return docs; });
+      return loadingDocs;
+    }
+    function refresh() {
+      dataAt = 0;
+      return loadDocs().then(function () { tick(); });
+    }
+
+    function fmtDT(d) {
+      return (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + R_PAD(d.getHours()) + ':' + R_PAD(d.getMinutes());
+    }
+    function reminderBody(kind, due, minutes) {
+      var time = fmtDT(due);
+      if (minutes === 0) return kind + ' 现在到期 · ' + time;
+      return kind + ' 还有 ' + rReminderSummary([minutes]) + ' · ' + time;
+    }
+    function urgentSchedule(due, now) {
+      var line = new Date(due.getTime() - 86400000);
+      var immediate = !(line > new Date(now.getTime() + 5000));
+      return { at: immediate ? now : line, immediate: immediate };
+    }
+    function urgentTitle(title, due, now) {
+      return (due < now ? '已过截止 · ' : '24 小时内截止 · ') + title;
+    }
+    function urgentBody(kind, due, now) {
+      return kind + (due < now ? ' 已过截止时间 · ' : ' 已进入 24 小时截止线 · ') + fmtDT(due) + ' · 完成后自动消失';
+    }
+
+    /** 计算当前应触发的提醒：{ regular:[], ongoing:[] }（与 Flutter plan() 同口径） */
+    function computePlan(now) {
+      now = now || new Date();
+      var set = settings();
+      var regular = [], ongoing = [];
+      var seen = {};
+      function add(list, item) {
+        if (seen[item.key]) return;
+        seen[item.key] = 1;
+        list.push(item);
+      }
+      var urgentOn = set.urgentOngoingEnabled;
+      var todos = Array.isArray(docs.todos) ? docs.todos : [];
+      todos.forEach(function (item) {
+        if (!item || item.done) return;
+        var due = rTodoDue(item);
+        var urgentForItem = urgentOn && item.urgentNotify !== false;
+        if (due && urgentForItem) {
+          var us = urgentSchedule(due, now);
+          add(ongoing, {
+            key: 'todo:' + item.id + ':urgent:' + rDateKey(due) + ':' + (item.dueTime || ''),
+            title: urgentTitle(item.title || '待办', due, now),
+            body: urgentBody('待办', due, now),
+            at: us.at, immediate: us.immediate, mod: 'todos'
+          });
+        }
+        var list = rReminderList(item.reminders);
+        if (!list.length) return;
+        if (rIsRecurring(item)) {
+          rUpcomingTodo(item, now).forEach(function (occ) {
+            list.forEach(function (minutes) {
+              if (urgentForItem && minutes === 1440 && due && occ.getTime() === due.getTime()) return;
+              var at = new Date(occ.getTime() - minutes * 60000);
+              add(regular, {
+                key: 'todo:' + item.id + ':' + rDateKey(occ) + ':' + (item.dueTime || '') + ':' + minutes,
+                title: '循环待办提醒 · ' + (item.title || '待办'),
+                body: reminderBody('循环待办', occ, minutes),
+                at: at, mod: 'todos'
+              });
+            });
+          });
+          return;
+        }
+        if (!due) return;
+        list.forEach(function (minutes) {
+          if (urgentForItem && minutes === 1440) return;
+          add(regular, {
+            key: 'todo:' + item.id + ':' + minutes,
+            title: '待办提醒 · ' + (item.title || '待办'),
+            body: reminderBody('待办', due, minutes),
+            at: new Date(due.getTime() - minutes * 60000), mod: 'todos'
+          });
+        });
+      });
+
+      var tasks = (docs.deadlines && Array.isArray(docs.deadlines.tasks)) ? docs.deadlines.tasks : [];
+      tasks.forEach(function (task) {
+        if (!task || task.done) return;
+        var due = rParseDateTime(task.deadline);
+        var urgentForTask = urgentOn && task.urgentNotify !== false;
+        if (due && urgentForTask) {
+          var us = urgentSchedule(due, now);
+          add(ongoing, {
+            key: 'deadline:' + task.id + ':urgent:' + rDateKey(due),
+            title: urgentTitle(task.title || '死线', due, now),
+            body: urgentBody('死线', due, now),
+            at: us.at, immediate: us.immediate, mod: 'deadline'
+          });
+        }
+        var list = rReminderList(task.reminders);
+        if (!list.length || !due) return;
+        list.forEach(function (minutes) {
+          if (urgentForTask && minutes === 1440) return;
+          add(regular, {
+            key: 'deadline:' + task.id + ':' + minutes,
+            title: '死线提醒 · ' + (task.title || '死线'),
+            body: reminderBody('死线', due, minutes),
+            at: new Date(due.getTime() - minutes * 60000), mod: 'deadline'
+          });
+        });
+      });
+
+      var doc = docs.timetable;
+      if (set.courseReminderEnabled && doc && doc.settings && doc.settings.termStart) {
+        var startD = rParseDate(doc.settings.termStart);
+        if (startD) {
+          var ps = (Array.isArray(doc.settings.periods) && doc.settings.periods.length) ? doc.settings.periods : [];
+          var courses = Array.isArray(doc.courses) ? doc.courses : [];
+          var today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+          var mins = set.courseReminderMinutes;
+          for (var off = 0; off <= 30; off++) {
+            var date = new Date(today.getTime() + off * 86400000);
+            var plan = rPlanFor(doc, date);
+            if (plan.kind === 'off') continue;
+            var wk = plan.kind === 'map' ? plan.week : rWeekOfDate(doc, date);
+            var srcDay = plan.srcDay;
+            for (var ci = 0; ci < courses.length; ci++) {
+              var c = courses[ci];
+              if (!c || !String(c.name || '').trim() || c.personal === false || c.day !== srcDay) continue;
+              if (Array.isArray(c.weeks) && c.weeks.length && c.weeks.indexOf(wk) < 0) continue;
+              var period = null;
+              for (var pi = 0; pi < ps.length; pi++) if (Number(ps[pi].n) === Number(c.start)) { period = ps[pi]; break; }
+              if (!period) continue;
+              var st = rHM(period.start);
+              var classStart = new Date(date.getFullYear(), date.getMonth(), date.getDate(), st.h, st.m, 0, 0);
+              var at = new Date(classStart.getTime() - mins * 60000);
+              var place = rOverridePlace(doc, rDateKey(date), c.id) || c.place || '';
+              var body = mins === 0
+                ? '现在上课 · ' + (place || '地点待定') + ' · 第' + c.start + '-' + c.end + '节'
+                : '还有 ' + rReminderSummary([mins]) + ' 上课 · ' + (place || '地点待定') + ' · 第' + c.start + '-' + c.end + '节';
+              add(regular, {
+                key: 'course:' + c.id + ':' + rDateKey(date) + ':' + c.start + ':' + mins,
+                title: '上课提醒 · ' + c.name,
+                body: body,
+                at: at, mod: 'timetable'
+              });
+            }
+          }
+        }
+      }
+      regular.sort(function (a, b) { return a.at - b.at; });
+      return { regular: regular, ongoing: ongoing };
+    }
+
+    function pruneFired(now) {
+      var cut = now - 3 * 86400000, changed = false;
+      Object.keys(fired).forEach(function (k) {
+        if (!(fired[k] > cut)) { delete fired[k]; changed = true; }
+      });
+      if (changed) saveJSON(FIRED_KEY, fired);
+    }
+
+    function fireOne(item, opt) {
+      opt = opt || {};
+      var n = nativeNotify(item.title, item.body, { tag: item.tag || undefined, mod: item.mod });
+      if (opt.ongoing) {
+        posted[item.key] = Date.now();
+        saveJSON(URGENT_KEY, posted);
+        if (n) liveNotifs[item.key] = n;
+      } else {
+        fired[item.key] = Date.now();
+        saveJSON(FIRED_KEY, fired);
+      }
+      return n;
+    }
+
+    function tick() {
+      if (!started) return;
+      var now = new Date();
+      if (Date.now() - dataAt > 60000) { loadDocs(); return; }   // 数据过期先刷新，下一拍再弹
+      if (!supported()) return;
+      if (Notification.permission !== 'granted') return;
+      var plan = computePlan(now);
+      var nowMs = now.getTime();
+
+      // 24 小时常驻通知：已不在计划里的（完成/删除/关总开关）关闭并清理
+      var keep = {};
+      plan.ongoing.forEach(function (it) { keep[it.key] = 1; });
+      Object.keys(posted).forEach(function (k) {
+        if (keep[k]) return;
+        var n = liveNotifs[k];
+        if (n) { try { n.close(); } catch (e) {} delete liveNotifs[k]; }
+        delete posted[k];
+        saveJSON(URGENT_KEY, posted);
+      });
+      plan.ongoing.forEach(function (it) {
+        if (posted[it.key]) return;
+        if (it.immediate || nowMs >= it.at.getTime()) fireOne(it, { ongoing: true });
+      });
+
+      // 普通一次性提醒：到点后最多补发 15 分钟（应用重启不会狂补旧提醒）
+      plan.regular.forEach(function (it) {
+        if (fired[it.key]) return;
+        var at = it.at.getTime();
+        if (nowMs < at) return;
+        if (nowMs - at > 15 * 60000) return;
+        fireOne(it);
+      });
+      pruneFired(nowMs);
+    }
+
+    var soonTimer = null;
+    function scheduleSoon(ms) {
+      if (soonTimer) clearTimeout(soonTimer);
+      soonTimer = setTimeout(function () { soonTimer = null; tick(); }, ms || 300);
+    }
+
+    function start() {
+      if (started || !supported()) return;
+      started = true;
+      loadDocs().then(function () { tick(); });
+      util.ticker(function () {
+        if (Date.now() - dataAt > 60000) { loadDocs().then(tick); }
+        else tick();
+      }, 15000);
+      document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState === 'visible') { dataAt = 0; loadDocs().then(tick); }
+      });
+    }
+
+    function addPreset(name, minutes) {
+      var set = settings();
+      var list = rReminderList(minutes);
+      if (!list.length) return { ok: false, error: '请先选择至少一个提醒时间' };
+      var n = String(name || '').trim() || rReminderSummary(list);
+      var dup = set.reminderPresets.some(function (p) { return p.minutes.join(',') === list.join(','); });
+      if (dup) return { ok: false, error: '相同提醒时间的预设已存在' };
+      var preset = { id: 'preset-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name: n, minutes: list };
+      set.reminderPresets.push(preset);
+      save({ reminderPresets: set.reminderPresets });
+      return { ok: true, preset: preset };
+    }
+    function removePreset(id) {
+      var set = settings();
+      set.reminderPresets = set.reminderPresets.filter(function (p) { return p.id !== id; });
+      save({ reminderPresets: set.reminderPresets });
+    }
+
+    return {
+      start: start,
+      refresh: refresh,
+      settings: settings,
+      save: save,
+      summary: rReminderSummary,
+      one: rReminderOne,
+      list: rReminderList,
+      presets: function () { return settings().reminderPresets; },
+      addPreset: addPreset,
+      removePreset: removePreset,
+      supported: supported,
+      permission: permission,
+      requestPermission: requestPermission,
+      showTest: showTest,
+      plan: computePlan,
+      /** 循环待办算法（待办模块共用） */
+      todo: {
+        isRecurring: rIsRecurring,
+        dueDateTime: rTodoDue,
+        nextOccurrence: rNextOccurrence,
+        upcoming: rUpcomingTodo,
+        completeOccurrence: rCompleteOccurrence,
+        repeatLabel: rRepeatLabel,
+        dateKey: rDateKey,
+        timeKey: rTimeKey
+      }
+    };
+  })();
 
   /* ---------------- 对外接口 ---------------- */
   var Panel = window.Panel = {
@@ -1519,9 +2416,19 @@
       cache: readCache,
       remote: syncRemote,
       setRemote: setRemote,
+      clearRemote: clearRemote,
+      test: testRemote,
+      pushAll: syncPushAll,
+      pullAll: syncPullAll,
+      lastSync: remoteLastSync,
+      lastEmpty: function () { return lastRemoteEmpty; },
+      enabled: remoteEnabled,
       markDirty: markDirty,
       remoteState: function () {
-        return { url: remoteUrl, token: remoteToken, revs: remoteRevs, dirty: Object.keys(dirtyMods) };
+        return {
+          url: remoteUrl, token: remoteToken, revs: remoteRevs,
+          dirty: Object.keys(dirtyMods), lastSync: remoteLastSync(), empty: lastRemoteEmpty
+        };
       }
     },
     /** GitHub 备份（所有端）：令牌 / 仓库 / 上传 / 拉取（手动，不做实时同步） */
@@ -1572,6 +2479,8 @@
     ui: ui,
     util: util,
     el: el,
+    /** 提醒引擎：设置 / 权限 / 测试通知 / 循环待办算法（见上方 remind） */
+    remind: remind,
     /** 图标：Panel.icon('calendar') → SVG 节点（未知名回落为 emoji 文本） */
     icon: function (name, cls) { return svgNode(name, cls); },
     iconHtml: iconHtml,

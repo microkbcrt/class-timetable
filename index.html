@@ -3,12 +3,12 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#EEF1F5">
+<meta name="theme-color" content="#faf9ff">
 <title>2026地理信息科学2班课表</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><path fill='%233482FF' d='M50 8l9.4 26.4L86 43.8 59.4 53.4 50 80l-9.4-26.6L14 43.8l26.6-9.4z'/></svg>">
 <link rel="stylesheet" href="assets/vendor/bootstrap-icons/bootstrap-icons.min.css">
-<link rel="stylesheet" href="assets/vendor/tailwind/daisyui.css?v=1795882300036">
-<link rel="stylesheet" href="assets/css/main.css?v=1795882300036">
+<link rel="stylesheet" href="assets/vendor/tailwind/daisyui.css?v=1798031259706">
+<link rel="stylesheet" href="assets/css/main.css?v=1798031259706">
 <script>
 (function () {
   try {
@@ -19,7 +19,7 @@
     if (a && /^(aurora|sunset|emerald|violet)$/.test(a)) document.documentElement.dataset.accent = a;
     var th = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
     var mc = document.querySelector('meta[name="theme-color"]');
-    if (mc) mc.setAttribute('content', th === 'dark' ? '#11161D' : '#EEF1F5');
+    if (mc) mc.setAttribute('content', th === 'dark' ? '#10131b' : '#faf9ff');
   } catch (e) {}
 })();
 </script>
@@ -160,6 +160,32 @@
             "end": "21:40"
           }
         ],
+        "swaps": [
+          {
+            "date": "2026-10-10",
+            "from": "2026-10-07",
+            "mode": "add"
+          },
+          {
+            "date": "2026-11-20",
+            "mode": "off",
+            "label": "校运会",
+            "note": "7:45 前到观众席 · 全程观看开幕式，为学院方阵助力"
+          },
+          {
+            "date": "2026-11-21",
+            "mode": "off",
+            "label": "校运会",
+            "note": "10:00-11:00 到运动场观赛",
+            "block": {
+              "name": "运动会观赛",
+              "start": 3,
+              "end": 4,
+              "time": "10:00-11:00",
+              "place": "运动场"
+            }
+          }
+        ],
         "mentoring": {
           "title": "专业答疑",
           "note": "地图学实验课后留下，约 30-40 分钟",
@@ -202,18 +228,6 @@
               ]
             },
             {
-              "week": 12,
-              "day": 1,
-              "start": 9,
-              "end": 9,
-              "dorms": [
-                {
-                  "n": "A404",
-                  "g": "女"
-                }
-              ]
-            },
-            {
               "week": 13,
               "day": 1,
               "start": 9,
@@ -222,6 +236,10 @@
                 {
                   "n": "A409",
                   "g": "男"
+                },
+                {
+                  "n": "A404",
+                  "g": "女"
                 }
               ]
             },
@@ -273,6 +291,228 @@
             "course": "c02",
             "place": "科技楼B座-1302",
             "note": "班主任通知：本次实验课临时换教室"
+          }
+        ],
+        "notices": [
+          {
+            "start": "2026-11-29",
+            "end": "2026-11-30",
+            "title": "11月30日实验课提醒",
+            "note": "女生A404和男生A409一起留下来专业答疑讨论。"
+          },
+          {
+            "start": "2026-12-11",
+            "end": "2026-12-11",
+            "title": "地图学调课",
+            "note": "下午 6-7 节调至 12月31日（周四）上午 2-3 节，地点旭日楼-419"
+          },
+          {
+            "start": "2026-12-31",
+            "end": "2026-12-31",
+            "title": "地图学补课",
+            "note": "上午 2-3 节（08:45-10:10），旭日楼-419"
+          },
+          {
+            "start": "2026-12-14",
+            "end": "2026-12-14",
+            "title": "班会：学生手册学习",
+            "note": "10:30-11:55，旭日楼-215；教师待定"
+          }
+        ],
+        "revision": 11,
+        "labDuty": {
+          "title": "实验室值日",
+          "weekday": 3,
+          "time": "14:50",
+          "place": "科技楼B座13楼",
+          "note": "每周三下午 2:50 前到实验室集合，按教学周轮换",
+          "roomOrder": [
+            "1301",
+            "1302",
+            "1304",
+            "1305",
+            "1306"
+          ],
+          "weeks": [
+            {
+              "week": 13,
+              "date": "2026-12-02",
+              "rooms": {
+                "1301": [
+                  "张森楠",
+                  "谢宇鹏",
+                  "莫亮津"
+                ],
+                "1302": [
+                  "文楚杰",
+                  "周晓东",
+                  "陈宇"
+                ],
+                "1304": [
+                  "程锈琳",
+                  "高艳静"
+                ],
+                "1305": [
+                  "蒙嘉浠",
+                  "许惠盈"
+                ],
+                "1306": [
+                  "马晓静",
+                  "方晓婷"
+                ]
+              }
+            },
+            {
+              "week": 14,
+              "date": "2026-12-09",
+              "rooms": {
+                "1301": [
+                  "林浩源",
+                  "李峰华",
+                  "罗炜炫"
+                ],
+                "1302": [
+                  "赖圳钦",
+                  "姚明辉",
+                  "曾嘉奇"
+                ],
+                "1304": [
+                  "谭紫韵",
+                  "罗璇"
+                ],
+                "1305": [
+                  "龙佩佳",
+                  "游明晓"
+                ],
+                "1306": [
+                  "戴湘",
+                  "刘丞倍"
+                ]
+              }
+            },
+            {
+              "week": 15,
+              "date": "2026-12-16",
+              "rooms": {
+                "1301": [
+                  "杨林卓",
+                  "林思帆",
+                  "崔睿涛"
+                ],
+                "1302": [
+                  "张梓彪",
+                  "杨健豪",
+                  "梁明欢"
+                ],
+                "1304": [
+                  "黄嘉怡",
+                  "张溢杭"
+                ],
+                "1305": [
+                  "马笑蕊",
+                  "丘晨怡"
+                ],
+                "1306": [
+                  "郑思悦",
+                  "刘映彤"
+                ]
+              }
+            },
+            {
+              "week": 0,
+              "label": "下学期",
+              "rooms": {
+                "1301": [
+                  "林梓荣",
+                  "王美鉴",
+                  "司云天"
+                ],
+                "1302": [
+                  "潘高峰",
+                  "朱家乐",
+                  "张舒迟"
+                ],
+                "1304": [
+                  "谭积源",
+                  "黄锦燊"
+                ],
+                "1305": [
+                  "孟润",
+                  "林梓轩"
+                ],
+                "1306": [
+                  "翁佳莹",
+                  "余御林"
+                ]
+              }
+            }
+          ]
+        },
+        "exams": [
+          {
+            "date": "2027-01-11",
+            "start": "08:30",
+            "end": "10:30",
+            "title": "大学英语1",
+            "place": "科技楼B座-206",
+            "teacher": "李清俊、陈金星",
+            "kind": "集中"
+          },
+          {
+            "date": "2027-01-11",
+            "start": "08:30",
+            "end": "10:30",
+            "title": "大学日语1",
+            "place": "旭日楼-219",
+            "teacher": "张小英、庄婕淳",
+            "kind": "集中",
+            "personal": false
+          },
+          {
+            "date": "2027-01-11",
+            "start": "14:45",
+            "end": "15:45",
+            "title": "中国近现代史纲要",
+            "place": "电子楼-504",
+            "teacher": "冯冬宁、陈金星",
+            "kind": "集中"
+          },
+          {
+            "date": "2027-01-12",
+            "start": "08:30",
+            "end": "10:30",
+            "title": "高等数学1",
+            "place": "科技楼B座-406",
+            "teacher": "赵昕、郭亚东",
+            "kind": "集中"
+          },
+          {
+            "date": "2027-01-13",
+            "start": "08:30",
+            "end": "10:30",
+            "title": "地图学",
+            "place": "科技楼B座-206",
+            "teacher": "冯冬宁、叶志平",
+            "kind": "集中"
+          },
+          {
+            "date": "2027-01-15",
+            "start": "08:30",
+            "end": "10:30",
+            "title": "地理信息科学导论",
+            "place": "科技楼B座-406",
+            "teacher": "陈丽萍、冯冬宁",
+            "kind": "集中"
+          }
+        ],
+        "events": [
+          {
+            "date": "2026-12-25",
+            "start": 8,
+            "end": 9,
+            "title": "年级法治教育课",
+            "place": "科技楼 A201",
+            "note": "接辅导员通知，请准时参加"
           }
         ]
       },
@@ -451,7 +691,7 @@
           "start": 4,
           "end": 5,
           "period": "4-5",
-          "name": "公共体育1",
+          "name": "大学体育1",
           "weeks": [
             6,
             7,
@@ -764,12 +1004,33 @@
             11,
             12,
             13,
-            14,
             15,
             16
           ],
-          "weekText": "5-16周",
+          "weekText": "5-13、15-16周",
           "place": "科技楼B座-307",
+          "campus": "本校区",
+          "teacher": "冯冬宁",
+          "class": "(2026-2027-1)-1200134-01",
+          "group": "26地理信息科学1班;26地理信息科学2班",
+          "exam": "考试",
+          "hoursCompose": "理论:32",
+          "weekHours": "2",
+          "hours": "32",
+          "credit": "2"
+        },
+        {
+          "id": "c15-m17",
+          "day": 4,
+          "start": 2,
+          "end": 3,
+          "period": "2-3",
+          "name": "地图学",
+          "weeks": [
+            17
+          ],
+          "weekText": "第17周 · 12月31日调课",
+          "place": "旭日楼-419",
           "campus": "本校区",
           "teacher": "冯冬宁",
           "class": "(2026-2027-1)-1200134-01",
@@ -921,7 +1182,7 @@
             16
           ],
           "weekText": "第16周",
-          "place": "待定",
+          "place": "科技楼-305",
           "campus": "本校区",
           "teacher": "王萌",
           "class": "(2026-2027-1)-1200551-04",
@@ -929,6 +1190,29 @@
           "exam": "考试",
           "hours": "8",
           "credit": "0.2",
+          "manual": true
+        },
+        {
+          "id": "c25",
+          "day": 1,
+          "start": 4,
+          "end": 5,
+          "period": "4-5",
+          "name": "班会：学生手册学习",
+          "weeks": [
+            15
+          ],
+          "weekText": "第15周",
+          "place": "旭日楼-215",
+          "campus": "本校区",
+          "teacher": "待定",
+          "class": "",
+          "group": "26地理信息科学2班",
+          "exam": "",
+          "hoursCompose": "",
+          "weekHours": "",
+          "hours": "",
+          "credit": "",
           "manual": true
         }
       ]
@@ -947,6 +1231,6 @@
     }
   }
 };</script>
-<script src="assets/js/app.js?v=1795882300036"></script>
+<script src="assets/js/app.js?v=1798031259706"></script>
 </body>
 </html>

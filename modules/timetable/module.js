@@ -285,6 +285,313 @@
         })));
   }
 
+  /* ---------------- 实验室值日（settings.labDuty） ----------------
+     移植自 Flutter lab_duty.dart：按教学周轮换的实验室名单 */
+  var LAB_DUTY_COLOR = '#0EA5E9';
+  var LAB_DUTY_DEEP = '#4F6BFF';
+  var EXAM_COLOR = '#2563EB';
+
+  function labDutyCfg() {
+    var c = doc && doc.settings && doc.settings.labDuty;
+    return (c && Array.isArray(c.weeks)) ? c : null;
+  }
+  function labDutyWeekOf(week) {
+    var cfg = labDutyCfg();
+    if (!cfg) return null;
+    for (var i = 0; i < cfg.weeks.length; i++) {
+      if (cfg.weeks[i] && Number(cfg.weeks[i].week) === Number(week)) return cfg.weeks[i];
+    }
+    return null;
+  }
+  function labDutyRooms(cfg, w) {
+    var out = [];
+    (cfg.roomOrder || []).forEach(function (r) {
+      if (w.rooms && Object.prototype.hasOwnProperty.call(w.rooms, r) && out.indexOf(r) < 0) out.push(r);
+    });
+    Object.keys(w.rooms || {}).forEach(function (r) { if (out.indexOf(r) < 0) out.push(r); });
+    return out;
+  }
+  function myLabDuty() {
+    var cfg = labDutyCfg();
+    if (!cfg) return null;
+    var name = String((doc.settings && doc.settings.student) || '').trim();
+    if (!name) return null;
+    for (var i = 0; i < cfg.weeks.length; i++) {
+      var w = cfg.weeks[i], rooms = (w && w.rooms) || {};
+      var keys = Object.keys(rooms);
+      for (var j = 0; j < keys.length; j++) {
+        if ((rooms[keys[j]] || []).indexOf(name) >= 0) return { room: keys[j], duty: w };
+      }
+    }
+    return null;
+  }
+  function labDutyWeekText(w) { return Number(w.week) > 0 ? '第' + w.week + '周' : (w.label || '待排期'); }
+  function labDutyDateText(w) {
+    if (!w.date) return '时间待定';
+    return fmtMD(w.date) + ' ' + DAY_CN[dayIdx(w.date)].replace('星期', '周');
+  }
+  function labDutyWeekdayText(cfg) {
+    var wd = Number(cfg && cfg.weekday) || 3;
+    return DAY_CN[Math.max(1, Math.min(7, wd)) - 1].replace('星期', '周');
+  }
+  /** 课表上方横幅：本周值日（已过日期不显示） */
+  function labDutyNote(duty, mine) {
+    var cfg = labDutyCfg();
+    if (!cfg || !duty) return null;
+    if (duty.date && duty.date < U.today()) return null;
+    var mineHere = !!mine && Number(mine.duty.week) === Number(duty.week);
+    var names = mineHere ? (((duty.rooms || {})[mine.room]) || []) : [];
+    var when = duty.date
+      ? fmtMD(duty.date) + ' ' + DAY_CN[dayIdx(duty.date)] + ' · ' + (cfg.time || '') + ' 前'
+      : (duty.label || '时间待定');
+    var roomCount = (cfg.roomOrder || []).length || Object.keys(duty.rooms || {}).length;
+    return C('div', { class: 'kb-change-note kb-duty-note', onclick: function () { showLabDutyRoster(duty.week); } },
+      Panel.icon('check'),
+      C('div', { class: 'kb-change-text' },
+        C('div', { class: 'kb-notice-row' },
+          C('b', { text: '第' + duty.week + '周 · ' + (mineHere ? '我的实验室值日' : '实验室值日') }),
+          C('span', { text: when + '到 ' + (cfg.place || '') + (mineHere ? ' ' + mine.room : '') })),
+        C('div', { class: 'kb-notice-row' },
+          C('span', {
+            text: mineHere
+              ? '本组：' + names.join('、')
+              : '本班 ' + roomCount + ' 个实验室轮换 · 点开查看完整名单'
+          }))));
+  }
+  /** 完整值日名单弹窗（focusWeek 为高亮周，null 则用当前周） */
+  function showLabDutyRoster(focusWeek) {
+    var cfg = labDutyCfg();
+    if (!cfg) return;
+    var mine = BOOT.readOnly ? null : myLabDuty();
+    var cur = currentWeek();
+    var focus = focusWeek == null ? cur : focusWeek;
+    var body = C('div', { class: 'kb-duty-roster' });
+    body.appendChild(C('div', { class: 'kb-duty-sub', text: (cfg.place || '') + (cfg.place ? ' · ' : '') + '每' + labDutyWeekdayText(cfg) + ' ' + (cfg.time || '') + ' 前' }));
+    if (mine) {
+      var names = (mine.duty.rooms && mine.duty.rooms[mine.room]) || [];
+      body.appendChild(C('div', { class: 'kb-duty-hero' },
+        C('div', { class: 'kb-duty-hero-label', text: '我的实验室值日' }),
+        C('div', { class: 'kb-duty-hero-week', text: labDutyWeekText(mine.duty) + ' · ' + labDutyDateText(mine.duty) }),
+        C('div', { class: 'kb-duty-hero-line', text: (cfg.time || '') + ' 前到 ' + (cfg.place || '') + ' · ' + mine.room }),
+        names.length ? C('div', { class: 'kb-duty-hero-names', text: '本组：' + names.join('、') }) : null));
+    } else if (cfg.note) {
+      body.appendChild(C('div', { class: 'kb-duty-note', text: cfg.note }));
+    }
+    cfg.weeks.forEach(function (w) {
+      var isMine = !!mine && Number(w.week) === Number(mine.duty.week);
+      var isFocus = Number(w.week) > 0 && Number(w.week) === Number(focus);
+      var isCur = Number(w.week) > 0 && Number(w.week) === Number(cur);
+      var tile = C('div', { class: 'kb-duty-week' + (isFocus ? ' is-focus' : '') + (isMine ? ' is-mine' : '') },
+        C('div', { class: 'kb-duty-week-head' },
+          C('b', { text: labDutyWeekText(w) }),
+          C('span', { text: labDutyDateText(w) }),
+          isMine ? C('em', { class: 'kb-duty-badge is-mine', text: '我的' })
+            : (isCur ? C('em', { class: 'kb-duty-badge', text: '本周' }) : null)));
+      labDutyRooms(cfg, w).forEach(function (room) {
+        var rn = (w.rooms && w.rooms[room]) || [];
+        var isMeRoom = isMine && mine.room === room;
+        tile.appendChild(C('div', { class: 'kb-duty-room' + (isMeRoom ? ' is-me' : '') },
+          C('b', { class: 'kb-duty-room-no', text: room }),
+          C('span', { class: 'kb-duty-room-names', text: rn.length ? rn.join('、') : '—' }),
+          isMeRoom ? C('em', { class: 'kb-duty-me', text: '我' }) : null));
+      });
+      body.appendChild(tile);
+    });
+    if (cfg.note && mine) body.appendChild(C('div', { class: 'kb-duty-note', text: cfg.note }));
+    Panel.ui.drawer({
+      title: cfg.title || '实验室值日',
+      body: body,
+      actions: [{ label: '知道了', class: 'btn-primary' }]
+    });
+  }
+
+  /* ---------------- 考试安排（settings.exams） ----------------
+     移植自 Flutter exam_schedule.dart：按开考时间排序，个人课表隐藏选考科目（personal:false），公共课表全显示 */
+  function examList() {
+    var a = doc && doc.settings && doc.settings.exams;
+    return Array.isArray(a) ? a : [];
+  }
+  function examStartAt(e) {
+    if (!e || !e.date) return null;
+    var d = U.parseDate(e.date);
+    if (isNaN(d.getTime())) return null;
+    var tm = String(e.start || '').split(':');
+    if (!tm[0]) return null;
+    d.setHours(parseInt(tm[0], 10) || 0, (tm[1] ? parseInt(tm[1], 10) : 0) || 0, 0, 0);
+    return d;
+  }
+  function examEndAt(e) {
+    var s = examStartAt(e);
+    if (!s) return null;
+    var tm = String(e.end || '').split(':');
+    if (tm[0]) {
+      return new Date(s.getFullYear(), s.getMonth(), s.getDate(), parseInt(tm[0], 10) || 0, (tm[1] ? parseInt(tm[1], 10) : 0) || 0);
+    }
+    return new Date(s.getTime() + 7200000);
+  }
+  function visibleExams() {
+    return examList().filter(function (e) {
+      return e && e.date && (BOOT.readOnly || e.personal !== false) && examStartAt(e);
+    });
+  }
+  function sortedExams(list) {
+    return (list || visibleExams()).slice().sort(function (a, b) {
+      return (examStartAt(a) - examStartAt(b)) || String(a.title || '').localeCompare(String(b.title || ''));
+    });
+  }
+  function examsInRange(from, to) {
+    var f = U.today(from), t = U.today(to);
+    return sortedExams(visibleExams().filter(function (e) { return e.date >= f && e.date <= t; }));
+  }
+  var examColorMap = {};
+  function buildExamColors() {
+    var names = [];
+    visibleExams().forEach(function (e) {
+      var n = String(e.title || '').trim();
+      if (n && names.indexOf(n) < 0) names.push(n);
+    });
+    names.sort();
+    examColorMap = {};
+    names.forEach(function (n, i) {
+      examColorMap[n] = colorMap[n] || PALETTE[i % PALETTE.length];
+    });
+  }
+  function examColorOf(title) {
+    return examColorMap[String(title || '').trim()] || PALETTE[0];
+  }
+  /** 距开考 / 进行中 / 已结束（与 Flutter examStatus 同口径） */
+  function examStatus(e, now) {
+    var s = examStartAt(e);
+    if (!s) return { label: '', live: false, done: false };
+    var end = examEndAt(e) || new Date(s.getTime() + 7200000);
+    if (now >= end) return { label: '已结束', live: false, done: true };
+    if (now >= s) return { label: '进行中', live: true, done: false };
+    var minutes = Math.floor((s - now) / 60000);
+    if (minutes < 60) return { label: '还有 ' + minutes + ' 分钟', live: false, done: false };
+    var days = Math.floor((new Date(s.getFullYear(), s.getMonth(), s.getDate()) -
+      new Date(now.getFullYear(), now.getMonth(), now.getDate())) / 86400000);
+    if (days <= 0) {
+      var h = Math.floor(minutes / 60), m = minutes % 60;
+      return { label: h + 'h' + (m === 0 ? '' : m + 'm') + ' 后', live: false, done: false };
+    }
+    return { label: days + ' 天后', live: false, done: false };
+  }
+  /** 本周有考试时的横幅 */
+  function examWeekNote(list, week) {
+    return C('div', { class: 'kb-change-note kb-exam-note' },
+      Panel.icon('calendar'),
+      C('div', { class: 'kb-change-text' },
+        C('div', { class: 'kb-notice-row' }, C('b', { text: '第' + week + '周 · 期末考试（' + list.length + ' 门）' })),
+        list.map(function (e) {
+          return C('div', { class: 'kb-notice-row' },
+            C('span', {
+              text: fmtMD(e.date) + ' ' + DAY_CN[dayIdx(e.date)].replace('星期', '周') + ' ' + (e.start || '--:--') + '–' + (e.end || '--:--') +
+                ' · ' + (e.title || '') + (e.place ? ' · ' + e.place : '')
+            }));
+        })));
+  }
+  /** 期末考试安排卡片（今日卡片下方） */
+  function examScheduleCard() {
+    var list = sortedExams(visibleExams());
+    if (!list.length) return null;
+    var first = examStartAt(list[0]), last = examStartAt(list[list.length - 1]);
+    var range = (first.getMonth() === last.getMonth() && first.getDate() === last.getDate())
+      ? (first.getMonth() + 1) + '月' + first.getDate() + '日'
+      : (first.getMonth() + 1) + '月' + first.getDate() + '日 – ' + (last.getMonth() + 1) + '月' + last.getDate() + '日';
+    var kinds = [];
+    list.forEach(function (e) {
+      var k = String(e.kind || '').trim();
+      if (k && kinds.indexOf(k) < 0) kinds.push(k);
+    });
+    var card = C('div', { class: 'card kb-exam-card' });
+    card.appendChild(C('div', { class: 'card-title' },
+      C('span', { text: '期末考试安排' }),
+      C('span', { class: 'sub', text: '共 ' + list.length + ' 门 · ' + range + (kinds.length ? ' · ' + kinds.join(' · ') : '') })));
+    var now = new Date();
+    var rows = C('div', { class: 'kb-exam-list' });
+    list.forEach(function (e) {
+      var s = examStartAt(e);
+      var st = examStatus(e, now);
+      var col = examColorOf(e.title);
+      var sub = [(e.start || '') + (e.end ? '–' + e.end : ''), e.place || '考场待定', e.note || ''].filter(Boolean).join(' · ');
+      rows.appendChild(C('div', {
+        class: 'kb-exam-row' + (st.done ? ' is-done' : '') + (st.live ? ' is-live' : ''),
+        style: { '--exam-c': col[0], '--exam-c2': col[1] },
+        onclick: function (ex) { return function () { showExam(ex); }; }(e)
+      },
+        C('div', { class: 'kb-exam-date' },
+          C('b', { text: (s.getMonth() + 1) + '月' + s.getDate() + '日' }),
+          C('span', { text: DAY_CN[dayIdx(e.date)].replace('星期', '周') })),
+        C('i', { class: 'kb-exam-bar' }),
+        C('div', { class: 'kb-exam-main' },
+          C('b', { class: 'kb-exam-title', text: e.title || '' }),
+          C('span', { class: 'kb-exam-sub', text: sub })),
+        st.label ? C('span', { class: 'kb-exam-status' + (st.live ? ' is-live' : ''), text: st.label }) : null));
+    });
+    card.appendChild(rows);
+    return card;
+  }
+  function showExam(e) {
+    var s = examStartAt(e);
+    var st = examStatus(e, new Date());
+    var col = examColorOf(e.title);
+    var head = C('div', { class: 'kb-detail-head', style: { background: 'linear-gradient(135deg,' + col[0] + ',' + col[1] + ')' } },
+      C('div', { class: 'kb-detail-kind', text: '期末考试' + (e.kind ? ' · ' + e.kind : '') }),
+      C('div', { class: 'kb-detail-name', text: e.title || '' }),
+      C('div', {
+        class: 'kb-detail-time',
+        text: (s ? fmtMD(e.date) + ' ' + DAY_CN[dayIdx(e.date)] + ' · ' : '') + (e.start || '--:--') + '–' + (e.end || '--:--') +
+          (st.label ? ' · ' + st.label : '')
+      }));
+    var rows = [
+      ['日期', fmtMD(e.date) + ' ' + DAY_CN[dayIdx(e.date)]],
+      ['时间', (e.start || '—') + '–' + (e.end || '—')],
+      ['考场', e.place || '待定'],
+      ['监考老师', e.teacher || ''],
+      ['备注', e.note || '']
+    ];
+    var dl = C('dl', { class: 'kv' });
+    rows.forEach(function (r) {
+      if (!r[1]) return;
+      dl.appendChild(C('dt', { text: r[0] }));
+      dl.appendChild(C('dd', { text: r[1] }));
+    });
+    Panel.ui.drawer({
+      title: '考试详情',
+      body: [head, dl],
+      actions: [{ label: '关闭', class: 'btn-ghost' }]
+    });
+  }
+
+  /* ---------------- 临时活动（settings.events） ----------------
+     移植自 Flutter _ActivityCard：按节次铺进课表网格的橙色活动块 */
+  function eventList() {
+    var a = doc && doc.settings && doc.settings.events;
+    return Array.isArray(a) ? a : [];
+  }
+  function showEvent(ev) {
+    var head = C('div', { class: 'kb-detail-head kb-event-head' },
+      C('div', { class: 'kb-detail-kind', text: '活动' }),
+      C('div', { class: 'kb-detail-name', text: ev.title || '集体活动' }),
+      C('div', { class: 'kb-detail-time', text: fmtMD(ev.date) + ' ' + DAY_CN[dayIdx(ev.date)] + ' · 第 ' + ev.start + '–' + ev.end + ' 节' }));
+    var dl = C('dl', { class: 'kv' });
+    [
+      ['日期', fmtMD(ev.date) + ' ' + DAY_CN[dayIdx(ev.date)]],
+      ['节次', '第' + ev.start + '–' + ev.end + '节'],
+      ['地点', ev.place || '待定'],
+      ['备注', ev.note || '']
+    ].forEach(function (r) {
+      if (!r[1]) return;
+      dl.appendChild(C('dt', { text: r[0] }));
+      dl.appendChild(C('dd', { text: r[1] }));
+    });
+    Panel.ui.drawer({
+      title: '活动详情',
+      body: [head, dl],
+      actions: [{ label: '关闭', class: 'btn-ghost' }]
+    });
+  }
+
   function mentorRangeText(m, ps) {
     return periodOf(ps, m.start).start + '-' + periodOf(ps, m.end).end;
   }
@@ -327,11 +634,9 @@
     for (var j = 0; j < ps.length; j++) {
       var a = minutesOf(ps[j].start), b = minutesOf(ps[j].end);
       var rect = slots[j].getBoundingClientRect();
+      if (min === a) return rect.top - gTop;
       if (min > a && min < b) return rect.top - gTop + (min - a) / (b - a) * rect.height;
-      if (min === b && j < ps.length - 1) {
-        var nb = slots[j + 1].getBoundingClientRect();
-        return (rect.bottom + nb.top) / 2 - gTop;
-      }
+      if (min === b && j < ps.length - 1) return rect.bottom - gTop;
       if (min > b && j < ps.length - 1 && min < minutesOf(ps[j + 1].start)) {
         var ng = slots[j + 1].getBoundingClientRect();
         return (rect.bottom + ng.top) / 2 - gTop;
@@ -345,7 +650,7 @@
     if (!host) return;
     var ps = periods();
     host.querySelectorAll('.kb-grid').forEach(function (grid) {
-      grid.querySelectorAll('.kb-course.kb-event[data-bstart]').forEach(function (card) {
+      grid.querySelectorAll('.kb-course[data-bstart]').forEach(function (card) {
         var sMin = +card.dataset.bstart, eMin = +card.dataset.bend;
         if (!(sMin >= 0) || !(eMin > sMin)) return;
         var cell = grid.querySelector('.kb-cell[data-col="' + card.dataset.col + '"]');
@@ -355,11 +660,20 @@
         if (top == null || bottom == null || bottom - top <= 18) return;
         var cRect = cell.getBoundingClientRect();
         var gRect = grid.getBoundingClientRect();
+        var lanes = Math.max(1, +card.dataset.lanes || 1);
+        var lane = Math.max(0, +card.dataset.lane || 0);
+        var cellW = cRect.width / lanes;
+        var gap = cellW < 70 ? 1 : 2;
+        var w = Math.max(8, cellW - gap * 2);
         card.style.position = 'absolute';
-        card.style.top = top.toFixed(1) + 'px';
-        card.style.height = (bottom - top).toFixed(1) + 'px';
-        card.style.left = (cRect.left - gRect.left + 2).toFixed(1) + 'px';
-        card.style.width = (cRect.width - 4).toFixed(1) + 'px';
+        card.style.margin = '0';
+        /* 绝对定位后必须清掉回退用的 grid-area，否则按 CSS Grid 规范绝对定位子项
+           仍以原网格区域为包含块，top/left 会再叠加一次行列偏移 */
+        card.style.gridArea = 'auto';
+        card.style.top = (top + 2).toFixed(1) + 'px';
+        card.style.height = Math.max(30, bottom - top - 4).toFixed(1) + 'px';
+        card.style.left = (cRect.left - gRect.left + lane * cellW + gap).toFixed(1) + 'px';
+        card.style.width = w.toFixed(1) + 'px';
       });
     });
   }
@@ -374,7 +688,7 @@
       dl.appendChild(C('dt', { text: r[0] }));
       dl.appendChild(C('dd', { text: r[1] }));
     });
-    Panel.ui.modal({
+    Panel.ui.drawer({
       title: b.name || '集体活动',
       body: [
         C('div', { class: 'kb-detail-head kb-event-head' },
@@ -398,7 +712,7 @@
       dl.appendChild(C('dt', { text: r[0] }));
       dl.appendChild(C('dd', { text: r[1] }));
     });
-    Panel.ui.modal({
+    Panel.ui.drawer({
       title: cfg.title || '专业答疑',
       body: [
         C('div', { class: 'kb-detail-head kb-mentor-head' },
@@ -618,7 +932,7 @@
       readonly: true,
       onFocus: function (e) { e.target.select(); }
     });
-    Panel.ui.modal({
+    Panel.ui.drawer({
       title: '日历订阅',
       bodyClass: 'kb-subscribe-body',
       body: [
@@ -650,10 +964,83 @@
     });
   }
 
+  /* ---------------- 课表高度自适应（对齐 Flutter _GridLayout / fittedRowHeight） ----------------
+     目标：课表网格是首屏第一块内容，并且整张表尽量在不滚动的情况下放进当前视口：
+     可用高度 = 视口高度 − 上下内边距 − 12；在 [24, fallback] 之间二分求最大行高，
+     fallback 桌面 64 / 窄屏(<700) 70；行高 < 58 时进入 dense（表头 46 / 分段 20 / 课间 17），
+     否则 62 / 26 / 22。由 CSS 变量驱动所有预渲染周页的 grid-template-rows。 */
+  function fitGridMetrics() {
+    var vp = document.getElementById('viewport');
+    var ps = periods();
+    var layout = periodLayout(ps);
+    var secCount = 0, brkCount = 0;
+    layout.separators.forEach(function (it) { if (it.type === 'section') secCount++; else brkCount++; });
+    var avail = 0;
+    if (vp) {
+      var cs = getComputedStyle(vp);
+      var padTop = parseFloat(cs.paddingTop) || 0;
+      var padBottom = parseFloat(cs.paddingBottom) || 0;
+      avail = vp.clientHeight - padTop - padBottom - 12;
+    }
+    if (!(avail > 0)) avail = Math.max(320, (window.innerHeight || 800) - 44);
+    function totalFor(r) {
+      var dense = r < 58;
+      var head = dense ? 46 : 62;
+      var sec = dense ? 20 : 26;
+      var brk = dense ? 17 : 22;
+      return head + secCount * sec + brkCount * brk + ps.length * r;
+    }
+    var hostW = (host && host.clientWidth) || (vp && vp.clientWidth) || window.innerWidth;
+    var minR = 24, maxR = hostW < 700 ? 70 : 64;
+    var row;
+    if (totalFor(minR) > avail) row = minR;
+    else {
+      var lo = minR, hi = maxR;
+      for (var i = 0; i < 16; i++) {
+        var mid = (lo + hi) / 2;
+        if (totalFor(mid) <= avail) lo = mid; else hi = mid;
+      }
+      row = Math.floor(lo * 100) / 100;
+    }
+    var dense = row < 58;
+    return { row: row, head: dense ? 46 : 62, sec: dense ? 20 : 26, brk: dense ? 17 : 22 };
+  }
+
+  function applyGridFit() {
+    if (!host) return;
+    var m = fitGridMetrics();
+    host.style.setProperty('--kb-row-h', m.row + 'px');
+    host.style.setProperty('--kb-head-h', m.head + 'px');
+    host.style.setProperty('--kb-sec-h', m.sec + 'px');
+    host.style.setProperty('--kb-break-h', m.brk + 'px');
+  }
+
+  /* 按实际作息行类型生成 grid-template-rows（表头 / 分段 / 课间 / 节次），高度全部走 CSS 变量，随视口实时变化 */
+  function gridRowTemplate(layout, ps) {
+    var maxRow = 1, kind = { 1: 'head' };
+    layout.separators.forEach(function (it) {
+      kind[it.row] = it.type === 'section' ? 'sec' : 'brk';
+      if (it.row > maxRow) maxRow = it.row;
+    });
+    ps.forEach(function (p) {
+      var r = layout.rows[p.n];
+      kind[r] = 'row';
+      if (r > maxRow) maxRow = r;
+    });
+    var parts = ['var(--kb-head-h, 60px)'];
+    for (var r = 2; r <= maxRow; r++) {
+      var k = kind[r];
+      parts.push(k === 'sec' ? 'var(--kb-sec-h, 26px)' : k === 'brk' ? 'var(--kb-break-h, 20px)' : 'var(--kb-row-h, 62px)');
+    }
+    return parts.join(' ');
+  }
+
   /* ---------------- 渲染 ---------------- */
   function render() {
     if (!host) return;
     host.textContent = '';
+    /* 先按当前视口算出网格行高，随后建 DOM 时直接用变量排版 */
+    applyGridFit();
     var s = doc.settings;
     var week = activeWeek();
     var now = new Date();
@@ -690,6 +1077,19 @@
             render();
           }
         }, s.showAllWeeks ? '显示：全部周' : '显示：本周'),
+        (function () {
+          if (!labDutyCfg()) return null;
+          var md = myLabDuty();
+          var label = '值日安排';
+          if (md) {
+            if (md.duty.date) { var dd = U.parseDate(md.duty.date); label = '我的值日 · ' + (dd.getMonth() + 1) + '/' + dd.getDate(); }
+            else label = '我的值日 · ' + (md.duty.label || '待定');
+          }
+          return C('button', {
+            class: 'chip', type: 'button', title: '实验室值日安排',
+            onclick: function () { showLabDutyRoster(md ? md.duty.week : null); }
+          }, label);
+        })(),
         C('button', {
           class: 'chip', type: 'button', title: '订阅日历：复制链接到手机日历，随时同步最新课表',
           onclick: function () { showSubscription(); }
@@ -703,8 +1103,36 @@
           onclick: function () { viewWeek = 0; render(); }
         }, '回到本周')));
 
-    host.appendChild(bar);
+    /* ---- 1. 课表网格（首屏第一块，对齐 Flutter TimetableWeekPager 在 AppCard 中置顶）----
+       滑动切周 = Embla 分页（第五版，手感实验室实测用户选定），并按用户建议
+       1-20 周全部预渲染成 slides（1.0.19）：
+       滑动/惯性全程纯合成，settle 后只轻更新周条文案（syncChrome），
+       不再整棵重建 DOM —— 彻底消灭快甩跟不上的掉帧。 */
+    var scroll = C('div', { class: 'card kb-scroll' });
+    var track = C('div', { class: 'kb-track' });
+    scroll.appendChild(track);
+    var pageWeeks = s.showAllWeeks ? [week] : weekOptions().slice();
+    pageWeeks.forEach(function (w) {
+      var page = C('div', { class: 'kb-page', 'data-w': w });
+      var grid = C('div', { class: 'kb-grid' });
+      page.appendChild(grid);
+      track.appendChild(page);
+      if (w !== week || quietGrid) grid.classList.add('kb-quiet');   /* 邻页/落定重建：卡片不播入场动画 */
+      if (slideDir && w === week) {
+        var inClass = slideDir > 0 ? 'kb-in-next' : 'kb-in-prev';
+        grid.classList.add(inClass);
+        /* 动画结束立即摘掉：fill both 的 transform 会压过后续 transform */
+        grid.addEventListener('animationend', function () { grid.classList.remove(inClass); }, { once: true });
+      }
+      buildGrid(grid, w);
+    });
+    slideDir = 0;
+    quietGrid = false;
+    host.appendChild(scroll);
+    if (!s.showAllWeeks) enableEmbla(scroll, week, pageWeeks);
+    else if (emblaInst) { try { emblaInst.destroy(); } catch (e) {} emblaInst = null; }
 
+    /* ---- 2. 标题信息行（姓名 / 学号 / 学期 / 本周节数）---- */
     host.appendChild(C('div', { class: 'kb-meta' },
       C('span', { text: s.student || '' }),
       C('span', { class: 'dot', text: '·' }),
@@ -713,6 +1141,9 @@
       C('span', { text: s.term || '' }),
       C('span', { class: 'dot', text: '·' }),
       C('span', { class: 'kb-extra-note', text: '本周 ' + visible.length + ' 节课' })));
+
+    /* ---- 3. 周导航 + 工具条 ---- */
+    host.appendChild(bar);
 
     /* 本周专业答疑：全部周概览没有具体周次，不显示 */
     var mEntry = s.showAllWeeks ? null : mentoringFor(week);
@@ -742,38 +1173,21 @@
     });
     if (wkNotices.length) host.appendChild(noticeNote(wkNotices));
 
-    /* ---- 课表格子 ----
-       滑动切周 = Embla 分页（第五版，手感实验室实测用户选定），并按用户建议
-       1-20 周全部预渲染成 slides（1.0.19）：
-       滑动/惯性全程纯合成，settle 后只轻更新周条文案（syncChrome），
-       不再整棵重建 DOM —— 彻底消灭快甩跟不上的掉帧。 */
-    var scroll = C('div', { class: 'card kb-scroll' });
-    var track = C('div', { class: 'kb-track' });
-    scroll.appendChild(track);
-    host.appendChild(scroll);
-    var pageWeeks = s.showAllWeeks ? [week] : weekOptions().slice();
-    pageWeeks.forEach(function (w) {
-      var page = C('div', { class: 'kb-page', 'data-w': w });
-      var grid = C('div', { class: 'kb-grid' });
-      page.appendChild(grid);
-      track.appendChild(page);
-      if (w !== week || quietGrid) grid.classList.add('kb-quiet');   /* 邻页/落定重建：卡片不播入场动画 */
-      if (slideDir && w === week) {
-        var inClass = slideDir > 0 ? 'kb-in-next' : 'kb-in-prev';
-        grid.classList.add(inClass);
-        /* 动画结束立即摘掉：fill both 的 transform 会压过后续 transform */
-        grid.addEventListener('animationend', function () { grid.classList.remove(inClass); }, { once: true });
-      }
-      buildGrid(grid, w);
-    });
-    slideDir = 0;
-    quietGrid = false;
-    if (!s.showAllWeeks) enableEmbla(scroll, week, pageWeeks);
-    else if (emblaInst) { try { emblaInst.destroy(); } catch (e) {} emblaInst = null; }
+    /* 本周考试安排（期末考试）与实验室值日横幅：全部周概览不显示 */
+    var wkExams = s.showAllWeeks ? [] : examsInRange(weekStart, U.addDays(weekStart, 6));
+    if (wkExams.length) host.appendChild(examWeekNote(wkExams, week));
+    var wkDuty = s.showAllWeeks ? null : labDutyWeekOf(week);
+    if (wkDuty) {
+      var dutyNote = labDutyNote(wkDuty, myLabDuty());
+      if (dutyNote) host.appendChild(dutyNote);
+    }
 
+    /* ---- 4. 今日课程 + 期末考试安排 ---- */
     todayHost = C('div', { class: 'kb-today-wrap' });
     todayHost.appendChild(buildToday(periods()));
     host.appendChild(todayHost);
+    var examCard = examScheduleCard();
+    if (examCard) host.appendChild(examCard);
     updateNow();
   }
 
@@ -817,6 +1231,7 @@
     var nowMin = nowMinutes();
     var nowRow = -1;
     var layout = periodLayout(ps);
+    grid.style.gridTemplateRows = gridRowTemplate(layout, ps);
     ps.forEach(function (p, i) {
       if (isCurWeek && nowMin >= minutesOf(p.start) && nowMin < minutesOf(p.end)) nowRow = i;
     });
@@ -925,8 +1340,10 @@
             gridRow: layout.rows[c.start] + ' / span ' +
               (layout.rows[c.end] - layout.rows[c.start] + 1),
             gridColumn: String(day + 1),
-            width: 'calc(' + w + '% - 5px)',
+            width: 'calc(' + w + '% - 4px)',
             marginLeft: 'calc(' + (c._lane * w) + '% + 2px)',
+            marginTop: '2px',
+            marginBottom: '2px',
             animationDelay: Math.min(0.3, c.start * 0.04) + 's'
           },
           onclick: function () {
@@ -944,6 +1361,81 @@
           }));
         grid.appendChild(card);
       });
+    }
+
+    /* ---- 临时活动（settings.events，如法治教育课）：按节次铺进网格，橙色活动块 ---- */
+    if (!showAll) {
+      for (var evd = 0; evd < 7; evd++) {
+        var evDate = U.today(U.addDays(weekStart, evd));
+        eventList().filter(function (ev) { return ev && ev.date === evDate; }).forEach(function (ev) {
+          var er1 = layout.rows[ev.start], er2 = layout.rows[ev.end];
+          if (!er1 || !er2) return;
+          grid.appendChild(C('div', {
+            class: 'kb-course kb-activity',
+            style: { gridRow: er1 + ' / span ' + (er2 - er1 + 1), gridColumn: String(evd + 2), animationDelay: '0.18s' },
+            onclick: function (evx) {
+              return function () { if (dragMoved) { dragMoved = false; return; } showEvent(evx); };
+            }(ev)
+          },
+            C('div', { class: 'kb-activity-tag', text: '活动' }),
+            C('div', { class: 'kb-course-name', text: ev.title || '集体活动' }),
+            C('div', { class: 'kb-course-info' }, C('span', { text: ev.place || '' })),
+            C('div', { class: 'kb-course-sub', text: '第' + ev.start + '–' + ev.end + '节' })));
+        });
+      }
+    }
+
+    /* ---- 考试块：按开考时间精确定位，同一天多场考试自动分栏 ---- */
+    if (!showAll) {
+      var wFrom = U.today(weekStart), wTo = U.today(U.addDays(weekStart, 6));
+      var wkExamAll = visibleExams().filter(function (e) { return e.date >= wFrom && e.date <= wTo; });
+      function rowAtMin(min) {
+        for (var ri = 0; ri < ps.length; ri++) {
+          if (min < minutesOf(ps[ri].end)) return layout.rows[ps[ri].n];
+        }
+        return layout.rows[ps[ps.length - 1].n];
+      }
+      for (var exd = 0; exd < 7; exd++) {
+        var dayExams = wkExamAll.filter(function (e) { return dayIdx(e.date) === exd; })
+          .sort(function (a, b) { return examStartAt(a) - examStartAt(b); });
+        if (!dayExams.length) continue;
+        var laneEnds = [];
+        dayExams.forEach(function (e) {
+          var sm = minutesOf(e.start), em = e.end ? minutesOf(e.end) : sm + 120;
+          e._sMin = sm; e._eMin = em;
+          var lane = -1;
+          for (var li = 0; li < laneEnds.length; li++) {
+            if (laneEnds[li] <= sm) { lane = li; break; }
+          }
+          if (lane === -1) { laneEnds.push(0); lane = laneEnds.length - 1; }
+          laneEnds[lane] = em;
+          e._lane = lane;
+        });
+        dayExams.forEach(function (e) {
+          var col = examColorOf(e.title);
+          var r1 = rowAtMin(e._sMin), r2 = rowAtMin(Math.max(e._sMin, e._eMin - 1));
+          grid.appendChild(C('div', {
+            class: 'kb-course kb-exam',
+            dataset: {
+              bstart: String(e._sMin), bend: String(e._eMin),
+              col: String(exd + 2), lane: String(e._lane), lanes: String(laneEnds.length)
+            },
+            style: {
+              '--c1': col[0], '--c2': col[1],
+              gridRow: r1 + ' / span ' + Math.max(1, r2 - r1 + 1),
+              gridColumn: String(exd + 2),
+              animationDelay: '0.22s'
+            },
+            onclick: function (ex) {
+              return function () { if (dragMoved) { dragMoved = false; return; } showExam(ex); };
+            }(e)
+          },
+            C('div', { class: 'kb-exam-tag', text: examStatus(e, new Date()).live ? '考试中' : '考试' }),
+            C('div', { class: 'kb-course-name', text: e.title || '' }),
+            C('div', { class: 'kb-course-info' }, C('span', { text: e.place || '考场待定' })),
+            C('div', { class: 'kb-course-sub', text: (e.start || '') + '–' + (e.end || '') })));
+        });
+      }
     }
 
     /* ---- 专业答疑卡片（按周安排，只在对应周的周一列） ---- */
@@ -1076,17 +1568,26 @@
       })
       .sort(function (a, b) { return a.start - b.start; });
 
+    var nowMin = nowMinutes();
+    var dutyCfg = labDutyCfg();
+    var myDuty = BOOT.readOnly ? null : myLabDuty();
+    var dutyToday = !!(dutyCfg && myDuty && Number(myDuty.duty.week) === Number(week) &&
+      (Number(dutyCfg.weekday) || 3) === todayIdx + 1);
+    var todayExams = sortedExams(visibleExams().filter(function (e) { return e.date === U.today(now); }));
+
     var head = C('div', { class: 'card-title' },
       C('span', { text: title }),
-      C('span', { class: 'sub', text: list.length ? list.length + ' 节' : '' }));
+      C('span', {
+        class: 'sub',
+        text: list.length ? list.length + ' 节' : ((todayExams.length || dutyToday) ? '今日其他安排' : '')
+      }));
     card.appendChild(head);
 
-    if (!list.length && !mentor) {
+    if (!list.length && !mentor && !dutyToday && !todayExams.length) {
       card.appendChild(Panel.ui.empty('check', '今天没有课', '好好安排自己的时间吧'));
       return card;
     }
 
-    var nowMin = nowMinutes();
     var nextInfo = '';
     list.forEach(function (c) {
       var p = ps[c.start - 1] || ps.find(function (x) { return x.n === c.start; }) || { start: '--:--', end: '--:--' };
@@ -1122,6 +1623,34 @@
           C('div', { class: 'today-sub', text: m1.start + '-' + m2.end + ' · ' + dormText(mentor) + ' · 地图学实验课后' })),
         C('span', { class: 'today-status ' + mCls, text: mStatus })));
     }
+
+    if (dutyToday) {
+      var cut = minutesOf(dutyCfg.time || '00:00');
+      var left = cut - nowMin;
+      var leftText = left >= 60
+        ? (Math.floor(left / 60) + ' 小时' + (left % 60 ? ' ' + (left % 60) + ' 分钟' : ''))
+        : left + ' 分钟';
+      card.appendChild(C('div', { class: 'today-item today-duty', onclick: function () { showLabDutyRoster(week); } },
+        C('i', { class: 'today-bar', style: { background: 'linear-gradient(180deg,' + LAB_DUTY_COLOR + ',' + LAB_DUTY_DEEP + ')' } }),
+        C('div', { class: 'today-main' },
+          C('div', { class: 'today-name', text: '实验室值日' }),
+          C('div', { class: 'today-sub', text: (dutyCfg.time || '') + ' 前 · ' + (dutyCfg.place || '') + ' · ' + myDuty.room })),
+        C('span', { class: 'today-status ' + (left <= 0 ? 'live' : 'soon'), text: left > 0 ? '还有 ' + leftText : '时间到，尽快到实验室' })));
+    }
+
+    todayExams.forEach(function (e) {
+      var st = examStatus(e, now);
+      var col = examColorOf(e.title);
+      card.appendChild(C('div', { class: 'today-item today-exam', onclick: function () { showExam(e); } },
+        C('i', { class: 'today-bar', style: { background: 'linear-gradient(180deg,' + col[0] + ',' + col[1] + ')' } }),
+        C('div', { class: 'today-main' },
+          C('div', { class: 'today-name', text: '考试 · ' + (e.title || '') }),
+          C('div', {
+            class: 'today-sub',
+            text: (e.start || '') + '–' + (e.end || '') + ' · ' + (e.place || '考场待定') + (e.note ? ' · ' + e.note : '')
+          })),
+        C('span', { class: 'today-status ' + (st.live ? 'live' : st.done ? 'done' : 'soon'), text: st.label })));
+    });
 
     if (nextInfo) card.appendChild(C('div', { class: 'today-next' }, Panel.icon('timer'), ' ' + nextInfo));
     return card;
@@ -1233,7 +1762,7 @@
         return C('span', { class: 'chip' + (w === week ? ' active' : '') }, '第' + w + '周');
       }));
 
-    Panel.ui.modal({
+    Panel.ui.drawer({
       title: '课程详情',
       body: [head, dl, (c.weeks && c.weeks.length > 1 ? C('div', { class: 'detail-label', text: '开课周次' }) : null), weekBadges],
       actions: BOOT.readOnly ? null : [
@@ -1241,6 +1770,20 @@
       ]
     });
   }
+
+  /* 视口高度变化（窗口缩放、旋转、移动端地址栏伸缩）→ 重新适配网格高度并重定位绝对定位块 */
+  var fitTimer = null;
+  function scheduleGridFit() {
+    if (!host || !doc) return;
+    clearTimeout(fitTimer);
+    fitTimer = setTimeout(function () {
+      if (!host || !doc) return;
+      applyGridFit();
+      updateNow();
+    }, 60);
+  }
+  window.addEventListener('resize', scheduleGridFit);
+  window.addEventListener('orientationchange', scheduleGridFit);
 
   /* ---------------- 模块注册 ---------------- */
   Panel.registerModule({
@@ -1254,6 +1797,7 @@
         doc.settings = doc.settings || {};
         doc.courses = Array.isArray(doc.courses) ? doc.courses : [];
         buildColors(doc.courses);
+        buildExamColors();
         render();
         if (timer) timer();
         /* 30s 刷新当前节高亮与今日课程倒计时；锁屏/休眠/后台切回前台会立即补跑，避免倒计时不准 */
@@ -1269,6 +1813,7 @@
       ctx.api.get(MOD).then(function (data) {
         doc = data || doc;
         buildColors(doc.courses || []);
+        buildExamColors();
         render();
       }).catch(function () { render(); });
     },
