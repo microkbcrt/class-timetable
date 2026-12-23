@@ -1378,7 +1378,7 @@
         if (!drag || !e.touches || e.touches.length !== 1) return;
         var dy = e.touches[0].clientY - drag.startY;
         if (!drag.moved) {
-          if (dy < -5) { drag = null; box.style.transition = ''; box.style.transform = ''; return; }
+          if (dy < -5) { drag = null; box.style.transition = 'none'; box.style.transform = ''; return; }
           if (dy <= 0) return;
           drag.moved = true;
           dlg.classList.add('is-dragging');
@@ -1394,20 +1394,23 @@
         var d = drag;
         drag = null;
         dlg.classList.remove('is-dragging');
-        box.style.animation = '';
-        if (!d.moved) { box.style.transition = ''; return; }
+        if (!d.moved) { box.style.transition = 'none'; return; }
         var v = d.delta / Math.max(1, Date.now() - d.startT);
         var threshold = Math.min(150, Math.max(72, box.offsetHeight * 0.22));
+        /* 拖拽后保持 animation:none，避免基础入场动画 pdSheetIn 被重新触发；
+           先让 transition 生效并提交当前 transform，再改目标值，确保回弹/下滑是连续的。 */
+        box.style.animation = 'none';
         if (d.delta > threshold || (v > 0.55 && d.delta > 28)) {
           closing = true;
-          box.style.transition = 'transform .2s cubic-bezier(.4, 0, 1, 1)';
+          box.style.transition = 'transform .24s cubic-bezier(.4, 0, 1, 1)';
+          void box.offsetHeight;
           box.style.transform = 'translateY(100%)';
-          box.style.animation = 'none';
           dlg.classList.add('is-closing');
-          finishClose(200);
+          finishClose(240);
         } else {
-          box.style.transition = '';
-          box.style.transform = '';
+          box.style.transition = 'transform .24s cubic-bezier(.05, .7, .1, 1)';
+          void box.offsetHeight;
+          box.style.transform = 'translateY(0)';
         }
       }
       box.addEventListener('touchstart', dragStart, { passive: true });
