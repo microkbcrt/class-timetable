@@ -282,13 +282,23 @@
   background: rgba(255, 255, 255, .18); color: #fff; font-size: 6.6px; line-height: 1.45;
 }
 
+/* 电脑端（宽屏 + 鼠标/触控板精细指针）：卡片字号放大一档，手机保持紧凑字号 */
+@media (min-width: 641px) and (hover: hover) and (pointer: fine) {
+  .kb-course-name { font-size: 11.2px; }
+  .kb-course-info { font-size: 9px; }
+  .kb-course-sub { font-size: 8.5px; }
+  .kb-course-flag { font-size: 8px; }
+  .kb-course.kb-event .kb-course-name { font-size: 11.2px; }
+  .kb-exam-tag, .kb-activity-tag { font-size: 8.6px; }
+}
+
 /* 专业答疑卡：紫渐变（#7C5CFA → #A78BFA），与课程卡同圆角 */
 .kb-course.kb-mentor {
   --c1: #7C5CFA; --c2: #A78BFA;
   margin: 2px;
   box-shadow: 0 3px 8px rgba(124, 92, 250, .24);
 }
-.kb-course.kb-mentor .kb-course-name { font-size: 8.8px; line-height: 1.15; }
+/* 专业答疑与普通课程卡片统一字号（不再单独覆盖 .kb-course-name） */
 .kb-mentor-head { background: linear-gradient(135deg, #7C5CFA, #A78BFA); }
 
 /* 放假列里的活动块卡（校运会观赛等）：橙渐变（#F97316 → #FBBF24） */

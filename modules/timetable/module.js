@@ -20,7 +20,22 @@
   var todayHost = null;    // 今日课程卡片容器（定时整体刷新）
 
   var colorMap = {};
-  function colorOf(name) { return colorMap[name] || PALETTE[0]; }
+  /* 指定课程固定配色（蓝 / 橙 / 紫 / 绿 / 粉），前缀匹配兼容「高等数学1」等带编号或后缀的名称 */
+  var PRESET_COLORS = [
+    [/^高等数学/, 7],       /* 蓝 */
+    [/^地理信息科学导论/, 8], /* 橙 */
+    [/^地图学实习/, 5],     /* 紫（需排在「地图学」之前） */
+    [/^地图学/, 3],         /* 绿 */
+    [/^大学体育/, 4]        /* 粉 */
+  ];
+  function presetColor(name) {
+    var n = String(name || '').trim();
+    for (var i = 0; i < PRESET_COLORS.length; i++) {
+      if (PRESET_COLORS[i][0].test(n)) return PALETTE[PRESET_COLORS[i][1]];
+    }
+    return null;
+  }
+  function colorOf(name) { return colorMap[name] || presetColor(name) || PALETTE[0]; }
 
   /** 同名变体（如 形势与政策1（期末考试））与原名同色：去掉末尾全角括号后缀比较 */
   function baseCourseName(n) {
@@ -41,7 +56,7 @@
     names.sort();
     colorMap = {};
     names.forEach(function (n, i) {
-      colorMap[n] = PALETTE[(i * 3) % PALETTE.length];
+      colorMap[n] = presetColor(n) || PALETTE[(i * 3) % PALETTE.length];
     });
     courses.forEach(function (c) {
       var n = c && c.name;
@@ -453,11 +468,11 @@
     names.sort();
     examColorMap = {};
     names.forEach(function (n, i) {
-      examColorMap[n] = colorMap[n] || PALETTE[i % PALETTE.length];
+      examColorMap[n] = colorMap[n] || presetColor(n) || PALETTE[i % PALETTE.length];
     });
   }
   function examColorOf(title) {
-    return examColorMap[String(title || '').trim()] || PALETTE[0];
+    return examColorMap[String(title || '').trim()] || presetColor(title) || PALETTE[0];
   }
   /** 距开考 / 进行中 / 已结束（与 Flutter examStatus 同口径） */
   function examStatus(e, now) {
@@ -1399,17 +1414,33 @@
         var dayExams = wkExamAll.filter(function (e) { return dayIdx(e.date) === exd; })
           .sort(function (a, b) { return examStartAt(a) - examStartAt(b); });
         if (!dayExams.length) continue;
-        var laneEnds = [];
+        var groups = [];
         dayExams.forEach(function (e) {
           var sm = minutesOf(e.start), em = e.end ? minutesOf(e.end) : sm + 120;
           e._sMin = sm; e._eMin = em;
-          var lane = -1;
-          for (var li = 0; li < laneEnds.length; li++) {
-            if (laneEnds[li] <= sm) { lane = li; break; }
-          }
-          if (lane === -1) { laneEnds.push(0); lane = laneEnds.length - 1; }
-          laneEnds[lane] = em;
-          e._lane = lane;
+          var merged = [e], rest = [];
+          groups.forEach(function (g) {
+            var hit = g.some(function (m) { return m._sMin < e._eMin && e._sMin < m._eMin; });
+            if (hit) merged = merged.concat(g); else rest.push(g);
+          });
+          rest.push(merged);
+          groups = rest;
+        });
+        groups.forEach(function (g) {
+          var ordered = g.slice().sort(function (a, b) {
+            return a._sMin - b._sMin || a._eMin - b._eMin;
+          });
+          var laneEnds = [];
+          ordered.forEach(function (e) {
+            var lane = -1;
+            for (var li = 0; li < laneEnds.length; li++) {
+              if (laneEnds[li] <= e._sMin) { lane = li; break; }
+            }
+            if (lane === -1) { laneEnds.push(0); lane = laneEnds.length - 1; }
+            laneEnds[lane] = e._eMin;
+            e._lane = lane;
+          });
+          g.forEach(function (e) { e._lanes = laneEnds.length; });
         });
         dayExams.forEach(function (e) {
           var col = examColorOf(e.title);
@@ -1418,7 +1449,7 @@
             class: 'kb-course kb-exam',
             dataset: {
               bstart: String(e._sMin), bend: String(e._eMin),
-              col: String(exd + 2), lane: String(e._lane), lanes: String(laneEnds.length)
+              col: String(exd + 2), lane: String(e._lane), lanes: String(e._lanes || 1)
             },
             style: {
               '--c1': col[0], '--c2': col[1],
