@@ -15,6 +15,7 @@
 :root, [data-theme="light"] {
   color-scheme: light;
   --bg: #faf9ff;
+  --canvas-bg: #e7e9ee;   /* 卡片背后的页面画布：浅灰而非纯白 */
   --bg-grad-1: transparent;
   --bg-grad-2: transparent;
   --panel: #f2f3fe;
@@ -86,6 +87,7 @@
 [data-theme="dark"] {
   color-scheme: dark;
   --bg: #10131b;
+  --canvas-bg: #10131b;
   --bg-grad-1: transparent;
   --bg-grad-2: transparent;
   --panel: #191b23;
@@ -610,7 +612,7 @@
      html 一旦有背景，body 的背景就不再传播到画布（只画 body 盒子本身）——
      不接管这里，就会出现「body 灰色只画一屏高、向下滚露出白色」的假遮罩。
      让 :root 背景跟随 --bg，body 不再自设背景，整页底色只有一层。 */
-  --root-bg: var(--bg);
+  --root-bg: var(--canvas-bg);
   --radius-box: 12px;
   --radius-field: 4px;    /* MD3 outlined 输入框 4px；按钮在下方单独改为 20px 药丸 */
   --radius-selector: 999px;
@@ -737,7 +739,7 @@ html[data-view="timetable"] .topbar { display: none; }
   flex: 1; min-height: 0; display: flex; flex-direction: column;
   overflow-y: auto; overflow-x: hidden; padding: 24px 28px 28px;
   scroll-behavior: smooth;
-  background: var(--bg);
+  background: var(--canvas-bg);
 }
 
 /* 底栏 = daisyUI dock（app.js 生成 <button class="tab-item"><span class="tab-icon">…<span class="dock-label">） */
