@@ -20,6 +20,7 @@
   var todayHost = null;    // 今日课程卡片容器（定时整体刷新）
 
   var colorMap = {};
+  var BROWN = ['#6D4C41', '#8D6E63'];   /* 中国近现代史纲要：褐色 */
   /* 指定课程固定配色（蓝 / 橙 / 紫 / 绿 / 粉），前缀匹配兼容「高等数学1」等带编号或后缀的名称 */
   var PRESET_COLORS = [
     [/^高等数学/, 7],       /* 蓝 */
@@ -30,6 +31,7 @@
   ];
   function presetColor(name) {
     var n = String(name || '').trim();
+    if (/^中国近现代史纲要/.test(n)) return BROWN;
     for (var i = 0; i < PRESET_COLORS.length; i++) {
       if (PRESET_COLORS[i][0].test(n)) return PALETTE[PRESET_COLORS[i][1]];
     }
