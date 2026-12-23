@@ -134,6 +134,13 @@
     return d.getHours() * 60 + d.getMinutes();
   }
 
+  /** 倒计时文案：默认「还有 X 小时 Y 分钟」，不足 1 小时才显示「还有 X 分钟」 */
+  function countdownText(mins) {
+    mins = Math.max(0, Math.floor(mins));
+    if (mins < 60) return '还有 ' + mins + ' 分钟';
+    return '还有 ' + Math.floor(mins / 60) + ' 小时 ' + (mins % 60) + ' 分钟';
+  }
+
   /* ---------------- 调休补课 / 放假（settings.swaps） ---------------- */
   function swapList() {
     var a = doc && doc.settings && doc.settings.swaps;
@@ -484,13 +491,10 @@
     if (now >= end) return { label: '已结束', live: false, done: true };
     if (now >= s) return { label: '进行中', live: true, done: false };
     var minutes = Math.floor((s - now) / 60000);
-    if (minutes < 60) return { label: '还有 ' + minutes + ' 分钟', live: false, done: false };
+    if (minutes < 60) return { label: countdownText(minutes), live: false, done: false };
     var days = Math.floor((new Date(s.getFullYear(), s.getMonth(), s.getDate()) -
       new Date(now.getFullYear(), now.getMonth(), now.getDate())) / 86400000);
-    if (days <= 0) {
-      var h = Math.floor(minutes / 60), m = minutes % 60;
-      return { label: h + 'h' + (m === 0 ? '' : m + 'm') + ' 后', live: false, done: false };
-    }
+    if (days <= 0) return { label: countdownText(minutes), live: false, done: false };
     return { label: days + ' 天后', live: false, done: false };
   }
   /** 本周有考试时的横幅 */
@@ -1571,7 +1575,7 @@
         var tp = String(tb.time || '').split('-');
         var bNow = nowMinutes();
         var tFrom = minutesOf(tp[0]), tTo = minutesOf(tp[1] || tp[0]);
-        var tStatus = bNow >= tTo ? '已结束' : bNow >= tFrom ? '进行中' : '还有 ' + (tFrom - bNow) + ' 分钟';
+        var tStatus = bNow >= tTo ? '已结束' : bNow >= tFrom ? '进行中' : countdownText(tFrom - bNow);
         var tCls = bNow >= tFrom && bNow < tTo ? 'live' : bNow >= tTo ? 'done' : 'soon';
         card.appendChild(C('div', { class: 'today-item today-mentor', onclick: function () { showOffBlock(U.today(now), tb); } },
           C('i', { class: 'today-bar', style: { background: 'linear-gradient(180deg,#F97316,#FBBF24)' } }),
@@ -1627,7 +1631,7 @@
       /* 连堂课结束时间取最后一小节，而非首节（否则 8:00-10:10 会显示成 8:00-8:40、8:40 就判"已上完"） */
       var pe = ps[c.end - 1] || ps.find(function (x) { return x.n === c.end; }) || p;
       var start = minutesOf(p.start), end = minutesOf(pe.end);
-      var status = nowMin >= end ? '已上完' : nowMin >= start ? '进行中' : '还有 ' + (start - nowMin) + ' 分钟';
+      var status = nowMin >= end ? '已上完' : nowMin >= start ? '进行中' : countdownText(start - nowMin);
       var cls = nowMin >= start && nowMin < end ? 'live' : nowMin >= end ? 'done' : 'soon';
       if (!nextInfo && nowMin < start) {
         var h = Math.floor((start - nowMin) / 60), m = (start - nowMin) % 60;
@@ -1636,7 +1640,10 @@
       var col = colorOf(c.name);
       var chg = changeFor(U.today(now), c.id);
       var placeText = chg && chg.place ? chg.place + '（改地点）' : (c.place || '待定');
-      card.appendChild(C('div', { class: 'today-item' },
+      card.appendChild(C('div', {
+        class: 'today-item today-course',
+        onclick: function () { showDetail(c, week, pl.kind === 'map' ? pl : null, chg); }
+      },
         C('i', { class: 'today-bar', style: { background: 'linear-gradient(180deg,' + col[0] + ',' + col[1] + ')' } }),
         C('div', { class: 'today-main' },
           C('div', { class: 'today-name', text: c.name }),
@@ -1647,7 +1654,7 @@
     if (mentor) {
       var m1 = periodOf(ps, mentor.start), m2 = periodOf(ps, mentor.end);
       var mFrom = minutesOf(m1.start), mTo = minutesOf(m2.end);
-      var mStatus = nowMin >= mTo ? '已结束' : nowMin >= mFrom ? '进行中' : '还有 ' + (mFrom - nowMin) + ' 分钟';
+      var mStatus = nowMin >= mTo ? '已结束' : nowMin >= mFrom ? '进行中' : countdownText(mFrom - nowMin);
       var mCls = nowMin >= mFrom && nowMin < mTo ? 'live' : nowMin >= mTo ? 'done' : 'soon';
       card.appendChild(C('div', { class: 'today-item today-mentor', onclick: function () { showMentor(mentor); } },
         C('i', { class: 'today-bar', style: { background: 'linear-gradient(180deg,#7C5CFA,#A78BFA)' } }),
@@ -1660,15 +1667,12 @@
     if (dutyToday) {
       var cut = minutesOf(dutyCfg.time || '00:00');
       var left = cut - nowMin;
-      var leftText = left >= 60
-        ? (Math.floor(left / 60) + ' 小时' + (left % 60 ? ' ' + (left % 60) + ' 分钟' : ''))
-        : left + ' 分钟';
       card.appendChild(C('div', { class: 'today-item today-duty', onclick: function () { showLabDutyRoster(week); } },
         C('i', { class: 'today-bar', style: { background: 'linear-gradient(180deg,' + LAB_DUTY_COLOR + ',' + LAB_DUTY_DEEP + ')' } }),
         C('div', { class: 'today-main' },
           C('div', { class: 'today-name', text: '实验室值日' }),
           C('div', { class: 'today-sub', text: (dutyCfg.time || '') + ' 前 · ' + (dutyCfg.place || '') + ' · ' + myDuty.room })),
-        C('span', { class: 'today-status ' + (left <= 0 ? 'live' : 'soon'), text: left > 0 ? '还有 ' + leftText : '时间到，尽快到实验室' })));
+        C('span', { class: 'today-status ' + (left <= 0 ? 'live' : 'soon'), text: left > 0 ? countdownText(left) : '时间到，尽快到实验室' })));
     }
 
     todayExams.forEach(function (e) {

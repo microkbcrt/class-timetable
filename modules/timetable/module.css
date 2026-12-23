@@ -317,6 +317,9 @@
   display: flex; align-items: center; gap: 12px; padding: 11px 4px;
   border-bottom: 1px solid var(--divider);
 }
+.today-item.today-course { cursor: pointer; border-radius: 10px; transition: background var(--t-fast); }
+.today-item.today-course:hover { background: var(--hover); }
+.today-item.today-course:active { background: var(--press); }
 .today-item:last-of-type { border-bottom: none; }
 .today-bar { width: 4px; height: 36px; border-radius: 4px; flex: none; }
 .today-main { flex: 1; min-width: 0; }
