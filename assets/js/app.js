@@ -17,6 +17,12 @@
   var loading = new Map();    // id -> Promise
   var pendingNav = 0;
 
+  /* 班内站点强制锁定页面缩放：禁用双指缩放（触摸/手势）与双击缩放，避免字号被浏览器放大。 */
+  document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, { passive: false });
+  document.addEventListener('touchmove', function (e) {
+    if (e.touches && e.touches.length > 1 && e.cancelable) e.preventDefault();
+  }, { passive: false });
+
   /* ---------------- DOM 小工具 ---------------- */
   function el(tag, attrs) {
     var node = document.createElement(tag);
