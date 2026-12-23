@@ -949,6 +949,8 @@ input[type="file"] { text-overflow: clip !important; }
   border-radius: 28px 28px 0 0;
   box-shadow: 0 -10px 40px rgba(0, 0, 0, .26);
   overflow: hidden;
+  overscroll-behavior: contain;
+  transition: transform .22s cubic-bezier(.05, .7, .1, 1);
   animation: pdSheetIn .3s cubic-bezier(.05, .7, .1, 1) both;
 }
 /* MD3 拖拽把手（grabber） */
@@ -957,8 +959,10 @@ input[type="file"] { text-overflow: clip !important; }
   margin: 10px auto 2px;
   background: color-mix(in srgb, var(--outline) 55%, transparent);
 }
-.pd-drawer .modal-head { padding-top: 8px; }
-.pd-drawer .modal-body { flex: 0 1 auto; }
+.pd-drawer .modal-head { padding-top: 8px; cursor: grab; touch-action: none; user-select: none; }
+.pd-drawer .modal-head:active { cursor: grabbing; }
+.pd-drawer .modal-body { flex: 0 1 auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.pd-drawer.is-dragging .pd-drawer-panel { transition: none; }
 .pd-drawer .modal-foot { padding-bottom: calc(22px + env(safe-area-inset-bottom, 0px)); }
 .pd-drawer.is-closing .pd-drawer-panel { animation: pdSheetOut .2s cubic-bezier(.4, 0, 1, 1) both; }
 .pd-drawer.is-closing::backdrop { animation: pdFadeOut .2s ease both; }

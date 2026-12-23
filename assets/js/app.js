@@ -1309,15 +1309,9 @@
       });
       append(body, typeof opt.body === 'function' ? opt.body() : opt.body);
 
-      var closeBtn = el('button', {
-        class: 'btn btn-circle btn-ghost btn-sm', type: 'button', 'aria-label': '关闭',
-        html: iconHtml('close'), onclick: function () { close(); }
-      });
-
       var box = el('div', { class: 'pd-drawer-panel' },
         el('div', { class: 'modal-head' },
-          el('h3', { text: opt.title || '' }),
-          closeBtn),
+          el('h3', { text: opt.title || '' })),
         body);
 
       if (opt.actions && opt.actions.length) {
@@ -1347,16 +1341,79 @@
         modalStack = modalStack.filter(function (m) { return m !== handle; });
         if (opt.onClose) opt.onClose();
       }
+      function finishClose(ms) {
+        setTimeout(function () {
+          if (dlg.open) { try { dlg.close(); } catch (e) { cleanup(); } }
+          else cleanup();
+        }, ms || 200);
+      }
       function close() {
         if (closing) return;
         if (!dlg.open) { cleanup(); return; }
         closing = true;
         dlg.classList.add('is-closing');
-        setTimeout(function () {
-          if (dlg.open) { try { dlg.close(); } catch (e) { cleanup(); } }
-          else cleanup();
-        }, 200);
+        finishClose(200);
       }
+
+      /* 移动端下拉关闭：从把手/标题区（或正文滚到顶时）往下拖；
+         拖动期间阻止浏览器下拉刷新/滚动穿透，松手超过阈值或快速下滑即收起，否则回弹。 */
+      var drag = null;
+      function dragStart(e) {
+        if (closing || opt.dismissible === false || !e.touches || e.touches.length !== 1) return;
+        var t = e.target;
+        if (t && t.closest && t.closest('input,textarea,select')) return;
+        var inHead = t === box || (t && t.closest && !!t.closest('.modal-head'));
+        var inBody = t && t.closest && !!t.closest('.modal-body');
+        if (!inHead && !(inBody && body.scrollTop <= 0)) return;
+        drag = {
+          startY: e.touches[0].clientY,
+          startT: Date.now(),
+          delta: 0,
+          moved: false
+        };
+        box.style.transition = 'none';
+        box.style.animation = 'none';
+      }
+      function dragMove(e) {
+        if (!drag || !e.touches || e.touches.length !== 1) return;
+        var dy = e.touches[0].clientY - drag.startY;
+        if (!drag.moved) {
+          if (dy < -5) { drag = null; box.style.transition = ''; box.style.transform = ''; return; }
+          if (dy <= 0) return;
+          drag.moved = true;
+          dlg.classList.add('is-dragging');
+        }
+        if (dy > 0) {
+          if (e.cancelable) e.preventDefault();
+          drag.delta = dy;
+          box.style.transform = 'translateY(' + dy + 'px)';
+        }
+      }
+      function dragEnd() {
+        if (!drag) return;
+        var d = drag;
+        drag = null;
+        dlg.classList.remove('is-dragging');
+        box.style.animation = '';
+        if (!d.moved) { box.style.transition = ''; return; }
+        var v = d.delta / Math.max(1, Date.now() - d.startT);
+        var threshold = Math.min(150, Math.max(72, box.offsetHeight * 0.22));
+        if (d.delta > threshold || (v > 0.55 && d.delta > 28)) {
+          closing = true;
+          box.style.transition = 'transform .2s cubic-bezier(.4, 0, 1, 1)';
+          box.style.transform = 'translateY(100%)';
+          box.style.animation = 'none';
+          dlg.classList.add('is-closing');
+          finishClose(200);
+        } else {
+          box.style.transition = '';
+          box.style.transform = '';
+        }
+      }
+      box.addEventListener('touchstart', dragStart, { passive: true });
+      box.addEventListener('touchmove', dragMove, { passive: false });
+      box.addEventListener('touchend', dragEnd, { passive: true });
+      box.addEventListener('touchcancel', dragEnd, { passive: true });
 
       /* 关闭统一落到 dialog 的 close 事件；Esc 先拦下走关闭动画 */
       dlg.addEventListener('close', cleanup);
