@@ -616,7 +616,14 @@
   --radius-selector: 999px;
 }
 
-html, body { height: 100%; }
+html, body {
+  height: 100%;
+  /* 禁止 Chrome / Edge 移动端的文字自动放大（font boosting / text autosizing）；
+     WeChat 内置 WebView 本身不启用该机制，所以表现会不一致。 */
+  -webkit-text-size-adjust: 100%;
+  -ms-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
 
 body {
   margin: 0;
