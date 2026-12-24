@@ -142,15 +142,16 @@
     systemDark: function () {
       return !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
     },
-    /* 深浅色始终跟随系统：忽略并清除旧的手动偏好 */
+    /* 默认始终跟随系统；手动切换只在本次页面会话中生效，不写入本地存储 */
+    _sessionTheme: null,
     themePreference: function () {
-      try { localStorage.removeItem('panel.theme'); } catch (e) {}
-      return 'system';
+      return util._sessionTheme || 'system';
     },
     resolveTheme: function () {
-      return util.systemDark() ? 'dark' : 'light';
+      return util._sessionTheme || (util.systemDark() ? 'dark' : 'light');
     },
-    setThemePreference: function () {
+    setThemePreference: function (pref) {
+      util._sessionTheme = (pref === 'light' || pref === 'dark') ? pref : null;
       try { localStorage.removeItem('panel.theme'); } catch (e) {}
       return util.applyTheme(util.resolveTheme());
     },
@@ -1793,17 +1794,13 @@
   }
 
   function buildTheme() {
-    /* 深浅色始终跟随系统：隐藏手动切换按钮并清除旧偏好 */
+    /* 默认跟随系统；顶栏可临时手动切换，不持久化，重新进入恢复系统主题 */
     try { localStorage.removeItem('panel.theme'); } catch (e) {}
     var box = document.getElementById('theme-toggle');
-    if (box) {
-      var label = box.closest ? box.closest('label') : null;
-      if (label) label.style.display = 'none';
-      else box.style.display = 'none';
-    }
     util.applyTheme(util.resolveTheme());
     function applySystemTheme(dark) {
       var isDark = typeof dark === 'boolean' ? dark : util.systemDark();
+      util._sessionTheme = null;
       util.applyTheme(isDark ? 'dark' : 'light');
     }
     var mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
@@ -1814,6 +1811,10 @@
     window.addEventListener('pageshow', function () { applySystemTheme(); });
     document.addEventListener('visibilitychange', function () {
       if (document.visibilityState === 'visible') applySystemTheme();
+    });
+    if (!box) return;
+    box.addEventListener('change', function () {
+      util.setThemePreference(box.checked ? 'dark' : 'light');
     });
   }
 
