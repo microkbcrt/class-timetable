@@ -138,6 +138,30 @@
       return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7);
     },
     pad: function (n) { return n < 10 ? '0' + n : '' + n; },
+    /* 系统深浅色（网页 / PWA 环境直接读 prefers-color-scheme） */
+    systemDark: function () {
+      return !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    },
+    /* 主题偏好：light / dark / system（未设置时默认跟随系统） */
+    themePreference: function () {
+      try {
+        var v = localStorage.getItem('panel.theme');
+        if (v === 'light' || v === 'dark' || v === 'system') return v;
+      } catch (e) {}
+      return 'system';
+    },
+    resolveTheme: function (pref) {
+      if (pref === 'light' || pref === 'dark') return pref;
+      return util.systemDark() ? 'dark' : 'light';
+    },
+    setThemePreference: function (pref) {
+      if (pref !== 'light' && pref !== 'dark' && pref !== 'system') pref = 'system';
+      try {
+        if (pref === 'system') localStorage.removeItem('panel.theme');
+        else localStorage.setItem('panel.theme', pref);
+      } catch (e) {}
+      return util.applyTheme(util.resolveTheme(pref));
+    },
     /* 统一切换深浅色：同步 data-theme + 移动端主题色 */
     applyTheme: function (t) {
       t = t === 'light' ? 'light' : 'dark';
@@ -1777,14 +1801,25 @@
   }
 
   function buildTheme() {
-    /* daisyUI swap：图标由 HTML 里的 swap-off/swap-on 承担，JS 只驱动 checkbox 勾选态 */
+    /* daisyUI swap：图标由 HTML 里的 swap-off/swap-on 承担，JS 只驱动 checkbox 勾选态；
+       默认跟随系统深浅色，用户手动切换后记住明确偏好 */
     var box = document.getElementById('theme-toggle');
+    util.applyTheme(util.resolveTheme(util.themePreference()));
+    function applySystemTheme() {
+      if (util.themePreference() === 'system') util.applyTheme(util.resolveTheme('system'));
+    }
+    var mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+    if (mq) {
+      if (mq.addEventListener) mq.addEventListener('change', applySystemTheme);
+      else if (mq.addListener) mq.addListener(applySystemTheme);
+    }
+    window.addEventListener('pageshow', applySystemTheme);
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'visible') applySystemTheme();
+    });
     if (!box) return;
-    util.applyTheme(document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
     box.addEventListener('change', function () {
-      var next = box.checked ? 'dark' : 'light';
-      util.applyTheme(next);
-      try { localStorage.setItem('panel.theme', next); } catch (e) {}
+      util.setThemePreference(box.checked ? 'dark' : 'light');
     });
   }
 

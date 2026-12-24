@@ -13,9 +13,15 @@
 (function () {
   try {
     var q = new URLSearchParams(location.search);
-    var t = q.get('theme') || localStorage.getItem('panel.theme');
+    var saved = localStorage.getItem('panel.theme');
+    var t = q.get('theme');
+    if (t !== 'light' && t !== 'dark') t = (saved === 'light' || saved === 'dark') ? saved : '';
     var a = q.get('accent') || localStorage.getItem('panel.accent');
-    if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+    if (t === 'light' || t === 'dark') {
+      document.documentElement.dataset.theme = t;
+    } else {
+      document.documentElement.dataset.theme = (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+    }
     if (a && /^(aurora|sunset|emerald|violet)$/.test(a)) document.documentElement.dataset.accent = a;
     var th = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
     var mc = document.querySelector('meta[name="theme-color"]');
