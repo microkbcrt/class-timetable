@@ -7,8 +7,8 @@
 <title>2026地理信息科学2班课表</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><path fill='%233482FF' d='M50 8l9.4 26.4L86 43.8 59.4 53.4 50 80l-9.4-26.6L14 43.8l26.6-9.4z'/></svg>">
 <link rel="stylesheet" href="assets/vendor/bootstrap-icons/bootstrap-icons.min.css">
-<link rel="stylesheet" href="assets/vendor/tailwind/daisyui.css?v=1798043835574">
-<link rel="stylesheet" href="assets/css/main.css?v=1798043835574">
+<link rel="stylesheet" href="assets/vendor/tailwind/daisyui.css?v=1798098320312">
+<link rel="stylesheet" href="assets/css/main.css?v=1798098320312">
 <script>
 (function () {
   try {
@@ -52,13 +52,6 @@
       </div>
       <div class="topbar-actions">
         <div class="clock" id="clock"><span class="clock-time">--:--:--</span><span class="clock-date"></span></div>
-        <label class="btn btn-ghost btn-circle" title="切换深浅色">
-          <span class="swap swap-rotate">
-            <input type="checkbox" id="theme-toggle" class="theme-controller" value="dark" aria-label="切换深浅色">
-            <span class="swap-off" aria-hidden="true"><i class="bi bi-sun"></i></span>
-            <span class="swap-on" aria-hidden="true"><i class="bi bi-moon-stars"></i></span>
-          </span>
-        </label>
       </div>
     </header>
     <main class="viewport" id="viewport"></main>
@@ -66,6 +59,14 @@
 
   <nav class="tabbar dock" id="tabbar" aria-label="底部导航"></nav>
 </div>
+
+<label class="btn btn-circle theme-fab" title="切换深浅色">
+  <span class="swap swap-rotate">
+    <input type="checkbox" id="theme-toggle" class="theme-controller" value="dark" aria-label="切换深浅色">
+    <span class="swap-off" aria-hidden="true"><i class="bi bi-sun"></i></span>
+    <span class="swap-on" aria-hidden="true"><i class="bi bi-moon-stars"></i></span>
+  </span>
+</label>
 
 <div id="modal-root"></div>
 <div id="toast-root" popover="manual" aria-live="polite"></div>
@@ -1231,6 +1232,6 @@
     }
   }
 };</script>
-<script src="assets/js/app.js?v=1798043835574"></script>
+<script src="assets/js/app.js?v=1798098320312"></script>
 </body>
 </html>

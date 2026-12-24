@@ -731,7 +731,24 @@ html[data-view="timetable"] .topbar { display: none; }
 .clock + label { color: var(--muted); }
 .clock + label:hover { color: var(--text); background: var(--hover); }
 
-/* 顶栏深浅色切换 = daisyUI swap + btn（结构在模板里，JS 只驱动勾选态） */
+/* 深浅色切换 = 右下角浮动 FAB（公共课表站无顶栏，直接进入课表） */
+.theme-fab {
+  position: fixed;
+  right: max(18px, env(safe-area-inset-right));
+  bottom: max(18px, calc(18px + env(safe-area-inset-bottom)));
+  z-index: 45;
+  width: 48px; height: 48px; min-height: 48px; padding: 0;
+  border: 0; border-radius: 16px;
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, .18);
+  display: grid; place-items: center;
+  transition: background var(--t-fast), box-shadow var(--t-fast), transform var(--t-fast) var(--ease-out);
+}
+.theme-fab:hover { background: color-mix(in srgb, var(--md-primary-container) 88%, #000); box-shadow: 0 6px 16px rgba(0, 0, 0, .22); }
+.theme-fab:active { transform: scale(.94); }
+.theme-fab .swap { width: 24px; height: 24px; font-size: 22px; }
+.theme-fab .swap i { font-size: 22px; line-height: 1; }
 
 .viewport {
   flex: 1; min-height: 0; display: flex; flex-direction: column;
