@@ -747,8 +747,20 @@ html[data-view="timetable"] .topbar { display: none; }
 }
 .theme-fab:hover { background: color-mix(in srgb, var(--md-primary-container) 88%, #000); box-shadow: 0 6px 16px rgba(0, 0, 0, .22); }
 .theme-fab:active { transform: scale(.94); }
-.theme-fab .swap { width: 24px; height: 24px; font-size: 22px; }
-.theme-fab .swap i { font-size: 22px; line-height: 1; }
+.theme-fab input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; pointer-events: none; }
+.theme-fab:has(input:focus-visible) { outline: 2px solid var(--md-primary-container); outline-offset: 2px; }
+.theme-fab .theme-icon {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  line-height: 1; transition: opacity .2s var(--ease-out), transform .2s var(--ease-out);
+}
+.theme-fab .theme-icon i {
+  display: flex; align-items: center; justify-content: center;
+  width: 22px; height: 22px; font-size: 22px; line-height: 1;
+}
+.theme-fab .theme-icon i::before { display: block; line-height: 1; }
+.theme-fab .theme-icon-moon { opacity: 0; transform: scale(.85); }
+.theme-fab input:checked ~ .theme-icon-sun { opacity: 0; transform: scale(.85); }
+.theme-fab input:checked ~ .theme-icon-moon { opacity: 1; transform: none; }
 
 .viewport {
   flex: 1; min-height: 0; display: flex; flex-direction: column;
